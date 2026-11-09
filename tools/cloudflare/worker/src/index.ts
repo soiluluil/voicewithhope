@@ -1,6 +1,5 @@
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
   BROADCAST_ROOMS: DurableObjectNamespace;
   APP_SECRET: string;
   FRONTEND_ORIGIN: string;
