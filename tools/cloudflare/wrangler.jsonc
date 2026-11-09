@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "voice-with-hope-api",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-11-06",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "voice-with-hope-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "voice-with-hope-media"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BROADCAST_ROOMS",
+        "class_name": "BroadcastRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "BroadcastRoom"
+      ]
+    }
+  ],
+  "vars": {
+    "FRONTEND_ORIGIN": "https://REPLACE-WITH-PAGES-DOMAIN"
+  }
+}

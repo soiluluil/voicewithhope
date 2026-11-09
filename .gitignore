@@ -1,0 +1,23 @@
+# Secrets and local data
+**/.env
+**/.env.*
+!**/.env.example
+**/.dev.vars*
+**/.wrangler/
+**/.wrangler-config/
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/private_backups/
+**/uploads/
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/node_modules/
+**/dist/
+tools/cloudflare/migration-export/
+# Private admin avatar storage
+**/private_admin_avatars/
+# Older alternate backend file - not active
+/main_broadcast_fixed.py
