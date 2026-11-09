@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "voice-with-hope-api",
+  "name": "voicewithhope",
   "main": "worker/src/index.ts",
   "compatibility_date": "2026-11-06",
   "compatibility_flags": [
@@ -13,7 +13,7 @@
     {
       "binding": "DB",
       "database_name": "voice-with-hope-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "43e0cbd8-43fd-4347-b995-71dd8f1e3ec5",
       "migrations_dir": "migrations"
     }
   ],
