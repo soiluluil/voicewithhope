@@ -376,18 +376,8 @@ Never:
 - [ ] External news is not written to SQLite.
 - [ ] News source attribution and original article links are visible.
 
-## 11. Known Limitations and Not-Yet-Verified Items
 
-- Global Pulse depends on external RSS publishers and backend internet connectivity.
-- The feed is periodically refreshed; it is not guaranteed to deliver instant breaking news.
-- X/Twitter scraping or direct social-post ingestion is not included.
-- SMTP delivery requires valid provider configuration and must be tested with the chosen provider.
-- A successful local syntax check does not prove all features work end-to-end.
-- The maintenance flag is not the same as a fully implemented public maintenance page.
-- The current support/donation area is informational; payment processing is not enabled.
-- Production deployment, HTTPS, domain configuration, backups, monitoring, rate limiting, and security review must be completed before public launch.
-
-## 12. Privacy, Security, and Responsible Operation
+## 11. Privacy, Security, and Responsible Operation
 
 - Keep admin credentials and application secrets private.
 - Use server-side authentication and role checks for every protected endpoint.
@@ -398,27 +388,6 @@ Never:
 - Attribute external news to the original publisher and link to the source.
 - Do not present an external headline as independently verified by Voice With Hope.
 - Before public launch, arrange an adult-led review of privacy, moderation, email, security, and any payment-related requirements.
-
-## 13. Suggested Next Development Priorities
-
-1. Finish and verify responsive navigation and the Global Pulse 20-card display.
-2. Test every public form and admin action end-to-end.
-3. Add automated backend tests for authentication, role permissions, and critical API routes.
-4. Improve error handling and logging for RSS and SMTP failures.
-5. Review accessibility: keyboard navigation, labels, contrast, and screen-reader descriptions.
-6. Add deployment configuration, HTTPS, secure secret management, and production database backup procedures.
-7. Complete privacy, moderation, and security reviews before public launch.
-
-## 14. Development Notes
-
-This README describes the intended/current project behaviour based on the implementation and changes discussed so far. Verify each checklist item against the actual code and local environment before treating it as complete. Keep this document updated whenever routes, roles, database fields, environment variables, or user-facing features change.
-
-**Project:** Voice With Hope  
-**Frontend:** React + Vite  
-**Backend:** FastAPI  
-**Database:** SQLite  
-**Local frontend:** `http://localhost:5173`  
-**Local backend docs:** `http://127.0.0.1:8000/docs`
 
 ## Optional Social Pulse integration
 
@@ -435,7 +404,6 @@ The Super Admin can assign Overview, Analytics, Broadcasts, Appearance, Posts, I
 ## Sponsored ad manager
 
 The Super Admin-only Ads manager creates clearly labelled sponsored placements with an image, destination URL, placement, active/paused status, impression count and click count. It does not collect advertiser payments or guarantee campaign delivery. Destination and creative URLs must be HTTPS.
-
 
 ### Local automatic broadcast scheduling
 
@@ -465,11 +433,6 @@ npm run dev
 The frontend lockfile pins the tested package versions. In local development it defaults to the API at `http://127.0.0.1:8000`; set `VITE_API_URL` in a frontend `.env.local` when the API runs at another origin. For production, set `VITE_API_URL` at build time if the API is not served from the same origin, and set the backend `FRONTEND_ORIGIN` to the exact deployed website origin.
 
 Open the Vite URL printed in the terminal (normally `http://localhost:5173`).
-
-
-## 15. Recent Feature Updates
-
-This section records later development work discussed after the original README was written. A feature listed here is not automatically production-ready: use the status notes and the testing checklist to distinguish implemented code from work that still needs verification.
 
 ### Stories and article discovery
 
@@ -550,7 +513,7 @@ The following items have been discussed for future development, but are not part
 
 The existing Community section is a newsletter/subscriber feature. It should not be described as a full member-account system or group-chat service unless those features are implemented, enabled, and tested.
 
-## 16. Updated Manual Verification Checklist
+## 12. Updated Manual Verification Checklist
 
 Add these checks to the original checklist before launch:
 
@@ -590,7 +553,7 @@ Add these checks to the original checklist before launch:
 - [ ] Privacy and retention behaviour for Hope AI is verified from the backend and provider configuration.
 - [ ] Community member accounts and group chat remain documented as inactive until implemented and tested.
 
-## 17. Recent Development and Release Notes
+## 13. Recent Development and Release Notes
 
 - The backend upload handlers were reviewed for article images and broadcast videos. Article image uploads currently allow up to 8 images, 5 MB each; broadcast video uploads currently enforce a 300 MB application-level limit.
 - The active backend is `backend/main.py`. The root-level `main_broadcast_fixed.py` is a separate/older alternate file and must not be treated as the active backend or copied over it without a deliberate code review.
