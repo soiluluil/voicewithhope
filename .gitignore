@@ -21,3 +21,11 @@ tools/cloudflare/migration-export/
 **/private_admin_avatars/
 # Older alternate backend file - not active
 /main_broadcast_fixed.py
+# Local testing files
+backend/check_prod_hash.py
+backend/test_password.py
+temp-admin.sql
+worker-code.txt
+
+# Production database backups
+tools/cloudflare/voice-with-hope-production-backup*.sql

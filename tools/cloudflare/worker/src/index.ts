@@ -70,7 +70,8 @@ function broadcastPublic(r:any){return r?{...r,chat_enabled:!!r.chat_enabled}:nu
 
 // Per-isolate caches keep public feed requests within reasonable upstream limits.
 let NEWS_CACHE:{at:number;data:any}|null=null;
-let SOCIAL_CACHE:{at:number;data:any}|null=null;\nlet HOPE_AI_RATE:{at:number;count:number}={at:0,count:0};
+let SOCIAL_CACHE:{at:number;data:any}|null=null;
+let HOPE_AI_RATE:{at:number;count:number}={at:0,count:0};
 const DEFAULT_RSS=[
  "https://feeds.bbci.co.uk/news/world/rss.xml",
  "https://www.theguardian.com/world/rss",
