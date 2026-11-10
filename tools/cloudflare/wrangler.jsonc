@@ -34,6 +34,16 @@
     }
   ],
   "vars": {
-    "FRONTEND_ORIGIN": "https://REPLACE-WITH-PAGES-DOMAIN"
+    "FRONTEND_ORIGIN": "https://voicewithhope.pages.dev",
+    "NEWS_RSS_URLS": "https://feeds.bbci.co.uk/news/world/rss.xml,https://www.theguardian.com/world/rss,https://news.un.org/feed/subscribe/en/news/all/rss.xml",
+    "MASTODON_INSTANCE": "https://mastodon.social"
+  },
+  "triggers": {
+    "crons": [
+      "* * * * *"
+    ]
+  },
+  "ai": {
+    "binding": "AI"
   }
 }

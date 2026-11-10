@@ -740,43 +740,10 @@ function Admin(){
           </div>):<p style={mutedStyle}>No administrator login events have been recorded yet. New logins will appear here.</p>}
         </div>
 <div style={panelStyle}>
-  <h2>Backup history</h2>
-
-  {backups.map(b => (
-    <div className="admin-item" key={b.name}>
-      <div>
-        <b>{b.name}</b>
-        <small>
-          {(b.size / 1024).toFixed(1)} KB ·
-          {" "}{new Date(b.modified_at).toLocaleString()}
-        </small>
-      </div>
-
-      <div className="admin-team-actions">
-        <button
-          type="button"
-          onClick={() => restore(b.name)}
-        >
-          Restore
-        </button>
-
-        <button
-          type="button"
-          onClick={() => deleteBackup(b.name)}
-          style={{
-            background: "#b42332",
-            color: "#fff",
-            border: "none",
-            borderRadius: 7,
-            padding: "8px 14px",
-            cursor: "pointer"
-          }}
-        >
-          Delete
-        </button>
-      </div>
-    </div>
-  ))}
+  <h2>Database protection</h2>
+  <p style={mutedStyle}>This site uses Cloudflare D1. Local SQLite backup files and one-click restore are not supported by this Worker, so these controls are intentionally disabled rather than showing fake backup records.</p>
+  <p style={mutedStyle}>Before applying migrations or making production changes, use the D1 database's Cloudflare-managed Time Travel / backup features in the Cloudflare dashboard. Verify a restore point is available before proceeding.</p>
+  <p style={mutedStyle}>The application will never automatically overwrite or reset the production database.</p>
 </div>
         <div style={panelStyle}>
           <div className="activity-log-heading">
