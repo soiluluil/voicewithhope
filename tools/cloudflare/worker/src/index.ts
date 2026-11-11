@@ -6,6 +6,7 @@ export interface Env {
   DB: D1Database;
   BROADCAST_ROOMS: DurableObjectNamespace;
   APP_SECRET: string;
+  ADMIN_RECOVERY_SECRET?: string;
   FRONTEND_ORIGIN: string;
   BROADCAST_SCHEDULER_SECRET?: string;
   HOPE_AI_KB_JSON?: string;
@@ -21,14 +22,16 @@ const b64 = (b: Uint8Array) =>
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=/g, "");
-const unb64 = (s: string) =>
-  Uint8Array.from(
-    atob(
-      s.replace(/-/g, "+").replace(/_/g, "/") +
-      "===".slice((s.length + 3) % 4)
-    ),
-    c => c.charCodeAt(0)
-  );
+
+function unb64(s: string): Uint8Array {
+  const clean = String(s || "").replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+  if (!/^[A-Za-z0-9+/]*$/.test(clean) || clean.length % 4 === 1) {
+    throw new Error("Invalid base64 value");
+  }
+  const padded = clean + "=".repeat((4 - (clean.length % 4)) % 4);
+  const binary = atob(padded);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
 const fail=(detail:string,status=400)=>response({detail},status);
 async function readBody(req: Request): Promise<any> {
   try {
@@ -39,12 +42,51 @@ async function readBody(req: Request): Promise<any> {
 }
 async function hmac(secret:string,value:string){const k=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return new Uint8Array(await crypto.subtle.sign("HMAC",k,enc.encode(value)))}
 async function hash(value:string){return b64(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(value))))}
-async function passwordOK(password:string,stored:string){
-  try{const [scheme,n,salt,digest]=stored.split("$");if(scheme!=="pbkdf2_sha256"||!Number.isInteger(Number(n))||Number(n)<100000||Number(n)>1000000)return false;
-    const k=await crypto.subtle.importKey("raw",enc.encode(password),"PBKDF2",false,["deriveBits"]);
-    const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:unb64(salt),iterations:Number(n)},k,256));return b64(bits)===digest;
-  }catch{return false}
+const PASSWORD_ITERATIONS = 100000; // Cloudflare Workers WebCrypto compatibility ceiling.
+async function passwordHash(password: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await crypto.subtle.importKey(
+    "raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits"]
+  );
+  const bits = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt, iterations: PASSWORD_ITERATIONS }, key, 256
+  ));
+  return `pbkdf2_sha256$${PASSWORD_ITERATIONS}$${b64(salt)}$${b64(bits)}`;
 }
+async function passwordOK(password: string, stored: string): Promise<boolean> {
+  try {
+    if (typeof stored !== "string") return false;
+    const parts = stored.trim().split("$");
+    const [scheme, rawIterations, rawSalt, rawDigest] = parts;
+    const iterations = Number(rawIterations);
+    // Existing 310000-iteration hashes cannot be verified by Workers WebCrypto.
+    // They must be reset through the one-time recovery route below.
+    if (scheme !== "pbkdf2_sha256" || parts.length !== 4 ||
+        iterations !== PASSWORD_ITERATIONS || !rawSalt || !rawDigest) return false;
+    const salt = unb64(rawSalt);
+    const expected = unb64(rawDigest);
+    if (salt.length !== 16 || expected.length !== 32) return false;
+    const key = await crypto.subtle.importKey(
+      "raw", enc.encode(password), { name: "PBKDF2" }, false, ["deriveBits"]
+    );
+    const actual = new Uint8Array(await crypto.subtle.deriveBits(
+      { name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256
+    ));
+    let diff = actual.length ^ expected.length;
+    for (let i = 0; i < expected.length; i++) diff |= actual[i] ^ expected[i];
+    return diff === 0;
+  } catch {
+    return false;
+  }
+}
+function constantTimeTextEqual(a: string, b: string): boolean {
+  const x = enc.encode(a), y = enc.encode(b);
+  let diff = x.length ^ y.length;
+  const n = Math.max(x.length, y.length);
+  for (let i = 0; i < n; i++) diff |= (x[i] || 0) ^ (y[i] || 0);
+  return diff === 0;
+}
+
 async function token(env:Env,a:any){const p=b64(enc.encode(JSON.stringify({sub:a.id,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,nonce:crypto.randomUUID()})));return p+"."+b64(await hmac(env.APP_SECRET,p))}
 async function adminFor(req:Request,env:Env){
   try{const h=req.headers.get("authorization")||"";if(!h.startsWith("Bearer ")||!env.APP_SECRET||env.APP_SECRET.length<32)return null;
@@ -64,7 +106,23 @@ async function setSetting(env:Env,key:string,value:string){await env.DB.prepare(
 async function lockCheck(env:Env){return (await setting(env,"maintenance_mode","0"))==="1"}
 async function emergencyLock(env:Env){const r=await env.DB.prepare("SELECT value FROM security_state WHERE key='lockdown'").first<any>();return r?.value==="1"}
 function safeUrl(v:any){try{const u=new URL(String(v||""));return u.protocol==="https:"?u.toString():""}catch{return""}}
-function safeEmbed(provider:string,value:string){const u=safeUrl(value);if(!u)return"";const x=new URL(u);const hosts:any={youtube:["youtube.com","www.youtube.com","www.youtube-nocookie.com"],twitch:["player.twitch.tv","www.twitch.tv"],facebook:["www.facebook.com"],vimeo:["player.vimeo.com","vimeo.com"]};if(!hosts[provider]?.includes(x.hostname))return"";if(provider==="youtube"&&!x.pathname.startsWith("/embed/"))return"";if(provider==="vimeo"&&x.hostname==="player.vimeo.com"&&!x.pathname.startsWith("/video/"))return"";return u}
+function safeEmbed(provider:string,value:string){
+ const u=safeUrl(value);if(!u)return"";
+ const x=new URL(u);
+ if(x.username||x.password||!x.hostname||x.hostname==="localhost")return"";
+ const hosts:Record<string,string[]>={
+  youtube:["youtube.com","www.youtube.com","www.youtube-nocookie.com","youtu.be"],
+  twitch:["player.twitch.tv","www.twitch.tv","twitch.tv"],
+  facebook:["www.facebook.com","facebook.com"],
+  vimeo:["player.vimeo.com","vimeo.com"],
+  x:["x.com","www.x.com","twitter.com","www.twitter.com","publish.twitter.com" ]
+ };
+ if(provider==="news"||provider==="custom")return u;
+ if(!hosts[provider]?.includes(x.hostname))return"";
+ if(provider==="youtube"&&!((x.hostname==="youtu.be"&&x.pathname.length>1)||x.pathname.startsWith("/embed/")))return"";
+ if(provider==="vimeo"&&x.hostname==="player.vimeo.com"&&!x.pathname.startsWith("/video/"))return"";
+ return u;
+}
 async function mediaUpload(env:Env,key:string,data:ArrayBuffer|Uint8Array,type:string){if(!env.MEDIA)throw new Error("R2 media bucket is not configured");await env.MEDIA.put(key,data,{httpMetadata:{contentType:type,cacheControl:"public, max-age=31536000, immutable"}})}
 function broadcastPublic(r:any){return r?{...r,chat_enabled:!!r.chat_enabled}:null}
 
@@ -124,20 +182,71 @@ async function fetchNews(env:Env){
  const data={items:sorted,updated_at:stamp(),cache_seconds:300,errors};
  NEWS_CACHE={at:Date.now(),data};return data;
 }
+function socialErrorLabel(source:string,error:unknown):string{
+  if(error instanceof Error){
+    if(error.name==="TimeoutError"||error.name==="AbortError")return `${source} request timed out`;
+    const status=error.message.match(/HTTP (\d{3})/);
+    if(status)return `${source} HTTP ${status[1]}`;
+    if(error.name==="TypeError")return `${source} network error`;
+  }
+  return `${source} request failed`;
+}
 async function fetchBluesky(){
- const q=encodeURIComponent("human rights");
- const r=await fetch(`https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${q}&limit=20`,{headers:{"accept":"application/json"},signal:AbortSignal.timeout(9000)});
- if(!r.ok)throw new Error("Bluesky unavailable");
- const d:any=await r.json();
- return (d.posts||[]).map((p:any)=>({id:p.uri,url:`https://bsky.app/profile/${p.author?.handle}/post/${String(p.uri||"").split("/").pop()}`,source:"Bluesky",username:p.author?.handle||"",text:String(p.record?.text||"").slice(0,600),created_at:p.record?.createdAt||p.indexedAt||""})).filter((x:any)=>x.text&&x.url);
+  const q=encodeURIComponent("human rights");
+  const r=await fetch(
+    `https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${q}&sort=latest&limit=20`,
+    {headers:{"accept":"application/json"},signal:AbortSignal.timeout(12000)}
+  );
+  if(!r.ok)throw new Error(`HTTP ${r.status}`);
+  const d:any=await r.json();
+  return (d.posts||[]).map((p:any)=>({
+    id:p.uri,
+    url:`https://bsky.app/profile/${p.author?.handle}/post/${String(p.uri||"").split("/").pop()}`,
+    source:"Bluesky",
+    username:p.author?.handle||"",
+    text:String(p.record?.text||"").slice(0,600),
+    created_at:p.record?.createdAt||p.indexedAt||""
+  })).filter((x:any)=>x.text&&safeUrl(x.url));
 }
 async function fetchMastodon(env:Env){
- const instance=(env.MASTODON_INSTANCE||"https://mastodon.social").replace(/\/$/,"");
- const u=new URL("/api/v1/timelines/public",instance);u.searchParams.set("limit","20");
- const r=await fetch(u.toString(),{headers:{"accept":"application/json"},signal:AbortSignal.timeout(9000)});
- if(!r.ok)throw new Error("Mastodon unavailable");
- const rows:any[]=await r.json();
- return rows.map((p:any)=>({id:p.id,url:p.url,source:"Mastodon",username:p.account?.acct||"",text:xmlText(p.content||"").slice(0,600),created_at:p.created_at||""})).filter((x:any)=>x.text&&safeUrl(x.url));
+  // Mastodon instances control anonymous public-feed access independently.
+  // Try the configured instance first, then public instances as fallbacks.
+  const configured=(env.MASTODON_INSTANCE||"https://mastodon.social").replace(/\/$/,"");
+  const candidates=[configured,"https://mstdn.io","https://mastodon.cloud","https://mastodon.network","https://mastodon.xyz"];
+  const instances=[...new Set(candidates.map((value)=>{
+    const u=new URL(value);
+    if(u.protocol!=="https:"||u.username||u.password)throw new Error("Invalid Mastodon instance URL");
+    return u.origin;
+  }))].slice(0,5);
+  const attempts=await Promise.all(instances.map(async(instance)=>{
+    try{
+      const u=new URL("/api/v1/timelines/public",instance);
+      u.searchParams.set("limit","20");
+      const r=await fetch(u.toString(),{
+        headers:{"accept":"application/json","user-agent":"VoiceWithHope/1.0"},
+        signal:AbortSignal.timeout(7000)
+      });
+      if(!r.ok)return {instance,error:`HTTP ${r.status}`};
+      const rows:any[]=await r.json();
+      const items=rows.map((p:any)=>({
+        id:`${instance}/${p.id}`,
+        url:p.url,
+        source:"Mastodon",
+        instance,
+        username:p.account?.acct||"",
+        text:xmlText(p.content||"").slice(0,600),
+        created_at:p.created_at||""
+      })).filter((x:any)=>x.text&&safeUrl(x.url));
+      return {instance,items};
+    }catch(error){
+      return {instance,error:error instanceof Error?(error.name==="TimeoutError"?"timeout":error.message.slice(0,100)):"request failed"};
+    }
+  }));
+  const success=attempts.find((x:any)=>Array.isArray(x.items)&&x.items.length>0);
+  if(success)return success.items;
+  const empty=attempts.find((x:any)=>Array.isArray(x.items));
+  if(empty)return [];
+  throw new Error(`No anonymous public timeline available (${attempts.map((x:any)=>`${new URL(x.instance).hostname}: ${x.error}`).join("; ")})`);
 }
 async function fetchSocial(env:Env){
  if(SOCIAL_CACHE&&Date.now()-SOCIAL_CACHE.at<120000)return SOCIAL_CACHE.data;
@@ -146,8 +255,8 @@ async function fetchSocial(env:Env){
  const mastodon=(await setting(env,"social_mastodon_enabled","1"))==="1";
  if(!enabled){return {enabled:false,items:[],message:"Community Pulse is disabled by the platform administrator."}}
  const tasks:any[]=[];const errors:string[]=[];
- if(bluesky)tasks.push(fetchBluesky().catch(()=>{errors.push("Bluesky temporarily unavailable");return []}));
- if(mastodon)tasks.push(fetchMastodon(env).catch(()=>{errors.push("Mastodon temporarily unavailable");return []}));
+ if(bluesky)tasks.push(fetchBluesky().catch((error)=>{errors.push(socialErrorLabel("Bluesky",error));return []}));
+ if(mastodon)tasks.push(fetchMastodon(env).catch((error)=>{errors.push(socialErrorLabel("Mastodon",error));return []}));
  const groups=await Promise.all(tasks),map=new Map<string,any>();
  for(const item of groups.flat())if(item.url)map.set(item.url,item);
  const items=[...map.values()].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,24);
@@ -173,7 +282,7 @@ export default {
  async fetch(req:Request,env:Env,ctx:ExecutionContext):Promise<Response>{
   const url=new URL(req.url),p=url.pathname,origin=req.headers.get("origin")||"";
   const allowed=(env.FRONTEND_ORIGIN||"").split(",").map(x=>x.trim()).filter(Boolean);
-  const cors:Record<string,string>={"access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"Authorization,Content-Type,X-Scheduler-Secret","vary":"Origin"};
+  const cors:Record<string,string>={"access-control-allow-methods":"GET,POST,PUT,PATCH,DELETE,OPTIONS","access-control-allow-headers":"Authorization,Content-Type,X-Scheduler-Secret,X-Admin-Recovery-Secret","vary":"Origin"};
   if(allowed.includes(origin))cors["access-control-allow-origin"]=origin;
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
   const send=(d:any,s=200,h:Record<string,string>={})=>response(d,s,{...cors,...h});
@@ -222,10 +331,34 @@ export default {
     }
     return send({answer:ranked.map(x=>String(x.answer).slice(0,1000)).join("\\n\\n"),mode:"grounded-retrieval",sources_used:ranked.length});
    }
+   // One-time Super Admin password recovery. Configure ADMIN_RECOVERY_SECRET as a
+   // Wrangler secret immediately before use, then delete it after a successful reset.
+   if(p==="/api/admin/recover-password"&&req.method==="POST"){
+    if(!env.ADMIN_RECOVERY_SECRET||env.ADMIN_RECOVERY_SECRET.length<32)return send({detail:"Recovery is not enabled. Configure the temporary recovery secret first."},404);
+    const supplied=req.headers.get("X-Admin-Recovery-Secret")||"";
+    if(!constantTimeTextEqual(supplied,env.ADMIN_RECOVERY_SECRET))return send({detail:"Invalid recovery authorization."},401);
+    const b=await readBody(req),username=String(b.username||"").trim(),pw=String(b.new_password||"");
+    if(!/^[A-Za-z0-9_.-]{3,40}$/.test(username)||pw.length<14||pw.length>256)return send({detail:"Provide the Super Admin username and a new password of 14–256 characters."},422);
+    const row=await env.DB.prepare("SELECT id,role FROM admins WHERE username=? AND active=1").bind(username).first<any>();
+    if(!row||row.role!=="super_admin")return send({detail:"Active Super Admin account not found."},404);
+    const stored=await passwordHash(pw);
+    await env.DB.prepare("UPDATE admins SET password_hash=? WHERE id=?").bind(stored,row.id).run();
+    await env.DB.prepare("INSERT INTO admin_session_controls(admin_id,revoked_before) VALUES(?,?) ON CONFLICT(admin_id) DO UPDATE SET revoked_before=excluded.revoked_before").bind(row.id,Math.floor(Date.now()/1000)).run();
+    await audit(env,{id:row.id,username},"super_admin_password_recovered","Password reset through temporary recovery route; prior sessions revoked");
+    return send({message:"Super Admin password reset successfully. All previous sessions have been revoked. Remove ADMIN_RECOVERY_SECRET from the Worker now."});
+   }
    // Admin authentication and API
    const a=await adminFor(req,env);
-   if(p.startsWith("/api/admin/")&&p!=="/api/admin/login"&&!a)return send({detail:"Admin login required"},401);
-   if(p==="/api/admin/login"&&req.method==="POST"){if(!env.APP_SECRET||env.APP_SECRET.length<32)return send({detail:"Server authentication secret is not configured"},503);const b=await readBody(req);if(!b.username||!b.password)return send({detail:"Username and password required"},400);const ip=req.headers.get("CF-Connecting-IP")||"unknown",key=b64(await hmac(env.APP_SECRET,ip)),epoch=Math.floor(Date.now()/1000);await env.DB.prepare("INSERT INTO admin_login_attempts(address_key,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(address_key) DO UPDATE SET attempts=CASE WHEN window_started_at<? THEN 1 ELSE attempts+1 END,window_started_at=CASE WHEN window_started_at<? THEN excluded.window_started_at ELSE window_started_at END").bind(key,epoch,epoch-600,epoch-600).run();const lim=await env.DB.prepare("SELECT attempts,window_started_at FROM admin_login_attempts WHERE address_key=?").bind(key).first<any>();if(lim?.attempts>8)return send({detail:"Too many sign-in attempts. Try again later."},429,{"retry-after":String(Math.max(1,lim.window_started_at+600-epoch))});const row=await env.DB.prepare("SELECT * FROM admins WHERE username=? AND active=1").bind(String(b.username).trim()).first<any>();const ok=!!row&&await passwordOK(String(b.password),row.password_hash);await env.DB.prepare("INSERT INTO admin_login_events(admin_id,username,success,country,city,browser,device,created_at) VALUES(?,?,?,?,?,?,?,?)").bind(row?.id??null,String(b.username).slice(0,80),ok?1:0,(req as any).cf?.country||"Unknown",(req as any).cf?.city||"Unknown",req.headers.get("user-agent")||"Unknown","Unknown",stamp()).run();if(!ok)return send({detail:"Invalid credentials"},401);await env.DB.prepare("DELETE FROM admin_login_attempts WHERE address_key=?").bind(key).run();await env.DB.prepare("UPDATE admins SET last_login=? WHERE id=?").bind(stamp(),row.id).run();const ad={id:row.id,username:row.username,role:row.role};await audit(env,ad,"login","Administrator signed in");return send({access_token:await token(env,ad),token_type:"bearer",expires_in:3600,admin:ad})}
+   if(p.startsWith("/api/admin/")&&p!=="/api/admin/login"&&p!=="/api/admin/recover-password"&&!a)return send({detail:"Admin login required"},401);
+   if(p==="/api/admin/login"&&req.method==="POST"){if(!env.APP_SECRET||env.APP_SECRET.length<32)return send({detail:"Server authentication secret is not configured"},503);const b=await readBody(req);if(!b.username||typeof b.password!=="string"||!b.password||b.password.length>256)return send({detail:"Username and password required"},400);const ip=req.headers.get("CF-Connecting-IP")||"unknown",key=b64(await hmac(env.APP_SECRET,ip)),epoch=Math.floor(Date.now()/1000);await env.DB.prepare("INSERT INTO admin_login_attempts(address_key,window_started_at,attempts) VALUES(?,?,1) ON CONFLICT(address_key) DO UPDATE SET attempts=CASE WHEN window_started_at<? THEN 1 ELSE attempts+1 END,window_started_at=CASE WHEN window_started_at<? THEN excluded.window_started_at ELSE window_started_at END").bind(key,epoch,epoch-600,epoch-600).run();const lim=await env.DB.prepare("SELECT attempts,window_started_at FROM admin_login_attempts WHERE address_key=?").bind(key).first<any>();if(lim?.attempts>8)return send({detail:"Too many sign-in attempts. Try again later."},429,{"retry-after":String(Math.max(1,lim.window_started_at+600-epoch))});const row=await env.DB.prepare("SELECT * FROM admins WHERE username=? AND active=1").bind(String(b.username).trim()).first<any>();const ok=!!row&&await passwordOK(String(b.password),row.password_hash); try {
+  await env.DB.prepare("INSERT INTO admin_login_events(admin_id,username,success,country,city,browser,device,created_at) VALUES(?,?,?,?,?,?,?,?)")
+    .bind(row?.id??null,String(b.username).slice(0,80),ok?1:0,(req as any).cf?.country||"Unknown",(req as any).cf?.city||"Unknown",req.headers.get("user-agent")||"Unknown","Unknown",stamp()).run();
+} catch (eventError: any) {
+  console.error("ADMIN_LOGIN_HISTORY_WRITE_FAILED", {
+    errorName: eventError instanceof Error ? eventError.name : "UnknownError"
+  });
+}
+if(!ok)return send({detail:"Invalid credentials"},401);await env.DB.prepare("DELETE FROM admin_login_attempts WHERE address_key=?").bind(key).run();await env.DB.prepare("UPDATE admins SET last_login=? WHERE id=?").bind(stamp(),row.id).run();const ad={id:row.id,username:row.username,role:row.role};await audit(env,ad,"login","Administrator signed in");return send({access_token:await token(env,ad),token_type:"bearer",expires_in:3600,admin:ad})}
    if(p==="/api/admin/me"&&req.method==="GET")return send({id:a.id,username:a.username,role:a.role,permissions:JSON.parse(a.permissions||"[]"),profile_image_url:a.profile_image_url||""});
    if(p.startsWith("/uploads/")&&req.method==="GET"){if(!env.MEDIA)return send({detail:"Media storage is not configured"},503);const key=decodeURIComponent(p.slice("/uploads/".length));if(!key||key.includes(".."))return send({detail:"Invalid media key"},400);const obj=await env.MEDIA.get(key);if(!obj)return send({detail:"Media not found"},404);const h=new Headers(cors);obj.writeHttpMetadata(h);h.set("cache-control","public, max-age=31536000, immutable");return new Response(obj.body,{headers:h})}
    if(p==="/api/admin/me/avatar"&&req.method==="GET"){if(!env.MEDIA)return send({detail:"Media storage is not configured"},503);const key=String(a.profile_image_url||"").replace(/^r2:/,"");if(!key)return send({detail:"Profile picture not found"},404);const obj=await env.MEDIA.get(key);if(!obj)return send({detail:"Profile picture not found"},404);const h=new Headers(cors);obj.writeHttpMetadata(h);h.set("cache-control","private, no-store");return new Response(obj.body,{headers:h})}
@@ -245,7 +378,7 @@ export default {
    if(p==="/api/admin/homepage-images"&&req.method==="GET"){if(!has(a,"appearance"))return send({detail:"Permission denied"},403);const r=await env.DB.prepare("SELECT * FROM homepage_image_history ORDER BY created_at DESC LIMIT 100").all();return send(r.results)}
    m=p.match(/^\/api\/admin\/homepage-images\/(\d+)$/);if(m&&req.method==="DELETE"){if(!has(a,"appearance"))return send({detail:"Permission denied"},403);await env.DB.prepare("DELETE FROM homepage_image_history WHERE id=?").bind(+m[1]).run();return send({message:"Image history removed"})}
    if(p==="/api/admin/admins"&&req.method==="GET"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const r=await env.DB.prepare("SELECT id,username,role,active,created_at,last_login,permissions,profile_image_url FROM admins ORDER BY id").all();return send(r.results||[])}
-   if(p==="/api/admin/admins"&&req.method==="POST"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const b=await readBody(req),username=String(b.username||"").trim(),pw=String(b.password||"");if(!/^[A-Za-z0-9_.-]{3,40}$/.test(username)||pw.length<12)return send({detail:"Username must be 3–40 characters and password at least 12 characters"},422);const role=String(b.role||"editor");if(!["editor","admin","moderator","analyst"].includes(role))return send({detail:"Invalid administrator role"},422);const salt=crypto.getRandomValues(new Uint8Array(16)),key=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]),bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:310000},key,256)),stored=`pbkdf2_sha256$310000$${b64(salt)}$${b64(bits)}`;try{const r=await env.DB.prepare("INSERT INTO admins(username,password_hash,role,active,created_at,permissions) VALUES(?,?,?,?,?,?)").bind(username,stored,role,1,stamp(),JSON.stringify(Array.isArray(b.permissions)?b.permissions:[])).run();await audit(env,a,"admin_created",username);return send({id:r.meta.last_row_id,message:"Admin created"},201)}catch{return send({detail:"Username already exists"},409)}}
+   if(p==="/api/admin/admins"&&req.method==="POST"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const b=await readBody(req),username=String(b.username||"").trim(),pw=String(b.password||"");if(!/^[A-Za-z0-9_.-]{3,40}$/.test(username)||pw.length<12)return send({detail:"Username must be 3–40 characters and password at least 12 characters"},422);const role=String(b.role||"editor");if(!["editor","admin","moderator","analyst"].includes(role))return send({detail:"Invalid administrator role"},422);const stored=await passwordHash(pw);try{const r=await env.DB.prepare("INSERT INTO admins(username,password_hash,role,active,created_at,permissions) VALUES(?,?,?,?,?,?)").bind(username,stored,role,1,stamp(),JSON.stringify(Array.isArray(b.permissions)?b.permissions:[])).run();await audit(env,a,"admin_created",username);return send({id:r.meta.last_row_id,message:"Admin created"},201)}catch{return send({detail:"Username already exists"},409)}}
    m=p.match(/^\/api\/admin\/admins\/(\d+)(?:\/(permissions|status|signout|role|avatar))?$/);
    if(m&&a.role==="super_admin"){const id=+m[1],action=m[2];if(req.method==="DELETE"&&!action){if(id===a.id)return send({detail:"You cannot delete your own account"},409);const target=await env.DB.prepare("SELECT role FROM admins WHERE id=?").bind(id).first<any>();if(!target)return send({detail:"Admin not found"},404);if(target.role==="super_admin"){const n=await env.DB.prepare("SELECT COUNT(*) n FROM admins WHERE role='super_admin' AND active=1").first<any>();if((n?.n||0)<=1)return send({detail:"The last active Super Admin cannot be deleted."},409)}await env.DB.prepare("DELETE FROM admins WHERE id=?").bind(id).run();return send({message:"Admin deleted"})}
     if(action==="permissions"&&req.method==="PATCH"){const b=await readBody(req);if(!Array.isArray(b.permissions))return send({detail:"permissions array required"},422);await env.DB.prepare("UPDATE admins SET permissions=? WHERE id=?").bind(JSON.stringify(b.permissions.filter((x:any)=>typeof x==="string").slice(0,40)),id).run();return send({message:"Permissions updated"})}
@@ -262,7 +395,32 @@ export default {
    if(p==="/api/admin/lockdown"&&req.method==="POST"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const enabled=url.searchParams.get("enabled")==="true";await env.DB.prepare("INSERT INTO security_state(key,value) VALUES('lockdown',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(enabled?"1":"0").run();await audit(env,a,enabled?"emergency_lockdown_enabled":"emergency_lockdown_disabled","Emergency control changed");return send({lockdown:enabled,message:"Emergency lockdown updated"})}
    if(p==="/api/admin/analytics"&&req.method==="GET"){if(!has(a,"analytics"))return send({detail:"Permission denied"},403);const days=Math.max(1,Math.min(365,Number(url.searchParams.get("days")||30)));const span=`-${days} days`;const total=await env.DB.prepare("SELECT COUNT(*) n FROM analytics_events WHERE datetime(created_at)>=datetime('now',?)").bind(span).first<any>();const sessions=await env.DB.prepare("SELECT COUNT(DISTINCT session_id) n FROM analytics_events WHERE datetime(created_at)>=datetime('now',?)").bind(span).first<any>();const pages=await env.DB.prepare("SELECT page,COUNT(*) views FROM analytics_events WHERE datetime(created_at)>=datetime('now',?) GROUP BY page ORDER BY views DESC LIMIT 12").bind(span).all();const sources=await env.DB.prepare("SELECT source,COUNT(*) count FROM analytics_events WHERE datetime(created_at)>=datetime('now',?) GROUP BY source ORDER BY count DESC").bind(span).all();const trend=await env.DB.prepare("SELECT substr(created_at,1,10) day,COUNT(*) views,COUNT(DISTINCT session_id) sessions FROM analytics_events WHERE datetime(created_at)>=datetime('now',?) GROUP BY day ORDER BY day").bind(span).all();return send({period_days:days,page_views:total?.n||0,unique_sessions:sessions?.n||0,popular_pages:pages.results,sources:sources.results,daily_trend:trend.results,privacy_note:"Session IDs are random and no raw IP, email, or precise location is collected."})}
    if(p==="/api/admin/reports"&&req.method==="GET"){if(!has(a,"reports"))return send({detail:"Permission denied"},403);const count=async(t:string)=>((await env.DB.prepare(`SELECT COUNT(*) n FROM ${t}`).first<any>())?.n||0);return send({generated_at:stamp(),content:{posts:await count("posts"),issues_total:await count("issues"),issues_pending:(await env.DB.prepare("SELECT COUNT(*) n FROM issues WHERE status='pending'").first<any>())?.n||0,subscribers:await count("subscribers")},traffic:await count("analytics_events")})}
-   if(p==="/api/admin/health"&&req.method==="GET"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const integrity=await env.DB.prepare("PRAGMA integrity_check").first<any>();const counts:any={};for(const t of ["posts","issues","subscribers","admins"])counts[t]=(await env.DB.prepare(`SELECT COUNT(*) n FROM ${t}`).first<any>())?.n||0;return send({api:"online",database:"healthy",database_integrity:integrity?.integrity_check||"D1",counts,backup_directory:false,note:"D1 managed backups are configured in Cloudflare; local SQLite file backups are not available in Workers."})}
+   if(p==="/api/admin/health"&&req.method==="GET"){
+      if(a.role!=="super_admin"){
+        return send({detail:"Super Admin permission required"},403);
+      }
+
+      // D1 does not support SQLite PRAGMA integrity_check through its query API.
+      // Use a supported read query to verify connectivity, then check core tables.
+      await env.DB.prepare("SELECT 1 AS ok").first();
+
+      const counts:Record<string,number>={};
+      for(const table of ["posts","issues","subscribers","admins"]){
+        const result=await env.DB
+          .prepare(`SELECT COUNT(*) AS n FROM ${table}`)
+          .first<{n:number}>();
+        counts[table]=Number(result?.n||0);
+      }
+
+      return send({
+        api:"online",
+        database:"healthy",
+        database_integrity:"connection_verified",
+        counts,
+        backup_directory:false,
+        note:"D1 connectivity verified. Database backups are managed by Cloudflare; local SQLite file backups are not available in Workers."
+      });
+    }
    if(p==="/api/admin/backups"&&req.method==="GET"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);return send([])}
    if(p==="/api/admin/backups"&&req.method==="POST"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);return send({detail:"Local SQLite backup creation is not supported in Workers. Enable D1 managed backups/Time Travel in Cloudflare."},501)}
    if(p==="/api/admin/backups/"&&req.method==="POST")return send({detail:"Not found"},404);
@@ -270,9 +428,9 @@ export default {
    if(p==="/api/admin/analytics/export"&&req.method==="GET"){if(!has(a,"analytics"))return send({detail:"Permission denied"},403);const days=Math.max(1,Math.min(365,Number(url.searchParams.get("days")||30)));const rows=await env.DB.prepare("SELECT page,source,created_at FROM analytics_events WHERE datetime(created_at)>=datetime('now',?) ORDER BY created_at DESC").bind(`-${days} days`).all<any>();const esc=(v:any)=>'"'+String(v??"").replace(/"/g,'""')+'"';const csv=["page,source,created_at",...(rows.results||[]).map((x:any)=>[x.page,x.source,x.created_at].map(esc).join(","))].join("\n");return new Response(csv,{headers:{...cors,"content-type":"text/csv; charset=utf-8","content-disposition":`attachment; filename="vwh-analytics-${days}-days.csv"`}})}
    if(p==="/api/admin/donations"&&req.method==="GET"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const count=await env.DB.prepare("SELECT COUNT(*) n FROM donation_transactions WHERE status='verified'").first<any>();const totals=await env.DB.prepare("SELECT currency,SUM(amount_minor) total_minor FROM donation_transactions WHERE status='verified' GROUP BY currency ORDER BY currency").all();const rows=await env.DB.prepare("SELECT id,provider,provider_payment_id,amount_minor,currency,donor_name,display_name_public,status,verified_at,created_at FROM donation_transactions ORDER BY id DESC LIMIT 200").all();return send({payment_enabled:false,mode:"disabled_until_provider_approval",verified_count:count?.n||0,totals_by_currency:totals.results,transactions:rows.results,note:"Only payment-provider-verified transactions count as collected donations. No payment gateway is connected in this build."})}
    if(p==="/api/admin/ads"&&req.method==="GET"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const r=await env.DB.prepare("SELECT * FROM ads ORDER BY id DESC").all();return send(r.results)}
-   if(p==="/api/admin/ads"&&req.method==="POST"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const b=await readBody(req),image=safeUrl(b.image_url),target=safeUrl(b.target_url);if(!image||!target||!["home","news","stories"].includes(b.placement))return send({detail:"Use HTTPS image/destination URLs and a valid placement"},422);const t=stamp(),r=await env.DB.prepare("INSERT INTO ads(title,description,image_url,target_url,placement,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(String(b.title||"").slice(0,140),String(b.description||"").slice(0,1000),image,target,b.placement,b.active===false?0:1,t,t).run();return send({id:r.meta.last_row_id,message:"Ad campaign saved"},201)}
-   m=p.match(/^\/api\/admin\/ads\/(\d+)$/);if(m&&req.method==="PUT"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const b=await readBody(req),image=safeUrl(b.image_url),target=safeUrl(b.target_url);if(!image||!target||!["home","news","stories"].includes(b.placement))return send({detail:"Invalid ad fields"},422);await env.DB.prepare("UPDATE ads SET title=?,description=?,image_url=?,target_url=?,placement=?,active=?,updated_at=? WHERE id=?").bind(String(b.title||""),String(b.description||""),image,target,b.placement,b.active?1:0,stamp(),+m[1]).run();return send({message:"Ad campaign updated"})}
-   if(m&&req.method==="DELETE"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);await env.DB.prepare("DELETE FROM ads WHERE id=?").bind(+m[1]).run();return send({message:"Ad campaign deleted"})}
+   if(p==="/api/admin/ads"&&req.method==="POST"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const b=await readBody(req),image=safeUrl(b.image_url),target=safeUrl(b.target_url);if(!image||!target||!["home","news","stories"].includes(b.placement))return send({detail:"Use HTTPS image/destination URLs and a valid placement"},422);const title=String(b.title||"").trim();if(title.length<3||title.length>140)return send({detail:"Campaign title must be between 3 and 140 characters."},422);const t=stamp(),r=await env.DB.prepare("INSERT INTO ads(title,description,image_url,target_url,placement,active,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)").bind(title,String(b.description||"").slice(0,1000),image,target,b.placement,b.active===false?0:1,t,t).run();await audit(env,a,"ad_campaign_created",title);return send({id:r.meta.last_row_id,message:"Ad campaign saved"},201)}
+   m=p.match(/^\/api\/admin\/ads\/(\d+)$/);if(m&&req.method==="PUT"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const b=await readBody(req),image=safeUrl(b.image_url),target=safeUrl(b.target_url);if(!image||!target||!["home","news","stories"].includes(b.placement))return send({detail:"Invalid ad fields"},422);const title=String(b.title||"").trim();if(title.length<3||title.length>140)return send({detail:"Campaign title must be between 3 and 140 characters."},422);const r=await env.DB.prepare("UPDATE ads SET title=?,description=?,image_url=?,target_url=?,placement=?,active=?,updated_at=? WHERE id=?").bind(title,String(b.description||"").slice(0,1000),image,target,b.placement,b.active?1:0,stamp(),+m[1]).run();if(!r.meta.changes)return send({detail:"Ad campaign not found"},404);await audit(env,a,"ad_campaign_updated",title);return send({message:"Ad campaign updated"})}
+   if(m&&req.method==="DELETE"){if(a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);const r=await env.DB.prepare("DELETE FROM ads WHERE id=?").bind(+m[1]).run();if(!r.meta.changes)return send({detail:"Ad campaign not found"},404);await audit(env,a,"ad_campaign_deleted",String(m[1]));return send({message:"Ad campaign deleted"})}
    if(p==="/api/admin/social-settings"&&req.method==="GET")return send({enabled:(await setting(env,"social_pulse_enabled","1"))==="1",bluesky_enabled:(await setting(env,"social_bluesky_enabled","1"))==="1",mastodon_enabled:(await setting(env,"social_mastodon_enabled","1"))==="1"});
    if(p==="/api/admin/social-settings"&&req.method==="PUT"){if(!has(a,"social"))return send({detail:"Permission denied"},403);const b=await readBody(req),map:any={enabled:"social_pulse_enabled",bluesky_enabled:"social_bluesky_enabled",mastodon_enabled:"social_mastodon_enabled"};for(const k of Object.keys(b)){if(!(k in map)||typeof b[k]!=="boolean")return send({detail:"Invalid social settings"},422);await setSetting(env,map[k],b[k]?"1":"0")}SOCIAL_CACHE=null;return send({enabled:(await setting(env,"social_pulse_enabled","1"))==="1",bluesky_enabled:(await setting(env,"social_bluesky_enabled","1"))==="1",mastodon_enabled:(await setting(env,"social_mastodon_enabled","1"))==="1"})}
    if(p==="/api/social/pulse"&&req.method==="GET")return send(await fetchSocial(env));
@@ -282,12 +440,12 @@ export default {
    // Broadcast administration
    if(p.startsWith("/api/admin/broadcasts")&&a.role!=="super_admin")return send({detail:"Super Admin permission required"},403);
    if(p==="/api/admin/broadcasts"&&req.method==="GET"){const r=await env.DB.prepare("SELECT b.*,CASE WHEN c.broadcast_id IS NULL THEN 0 ELSE 1 END AS camera_enabled FROM broadcasts b LEFT JOIN broadcast_camera_config c ON c.broadcast_id=b.id ORDER BY b.id DESC LIMIT 200").all();return send({items:(r.results||[]).map(broadcastPublic)})}
-   if(p==="/api/admin/broadcasts"&&req.method==="POST"){const b=await readBody(req),title=String(b.title||"").trim(),provider=String(b.provider||"");if(title.length<3||title.length>140)return send({detail:"Title must be between 3 and 140 characters"},422);const mode=String(b.mode||"external");if(!["external","camera","direct"].includes(mode))return send({detail:"Invalid broadcast mode"},422);let embed="";if(mode==="external"){embed=safeEmbed(provider,String(b.embed_url||""));if(!embed)return send({detail:"Use a supported HTTPS embed URL (YouTube, Twitch, Facebook or Vimeo)"},422)}const t=stamp(),status=b.scheduled_at?"scheduled":"draft";const r=await env.DB.prepare("INSERT INTO broadcasts(title,description,mode,provider,embed_url,playback_url,thumbnail_url,scheduled_at,ends_at,recording_url,chat_enabled,status,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(title,String(b.description||"").slice(0,3000),mode==="camera"?"direct":mode,provider,embed,safeUrl(b.playback_url),safeUrl(b.thumbnail_url),b.scheduled_at||null,b.ends_at||null,String(b.recording_url||""),b.chat_enabled?1:0,status,t,t,a.id).run();if(mode==="camera")await env.DB.prepare("INSERT INTO broadcast_camera_config(broadcast_id,created_at) VALUES(?,?)").bind(r.meta.last_row_id,t).run();await audit(env,a,"broadcast_created",title);return send({id:r.meta.last_row_id,message:"Broadcast created"},201)}
+   if(p==="/api/admin/broadcasts"&&req.method==="POST"){const b=await readBody(req),title=String(b.title||"").trim(),provider=String(b.provider||"");if(title.length<3||title.length>140)return send({detail:"Title must be between 3 and 140 characters"},422);const mode=String(b.mode||"external");if(!["external","camera","direct"].includes(mode))return send({detail:"Invalid broadcast mode"},422);const scheduledAt=b.scheduled_at?new Date(b.scheduled_at):null,endsAt=b.ends_at?new Date(b.ends_at):null;if(scheduledAt&&Number.isNaN(scheduledAt.getTime()))return send({detail:"Choose a valid broadcast start date and time."},422);if(endsAt&&(Number.isNaN(endsAt.getTime())||!scheduledAt||endsAt<=scheduledAt))return send({detail:"Automatic end time must be later than the scheduled start time."},422);let embed="";if(mode==="external"){embed=safeEmbed(provider,String(b.embed_url||""));if(!embed)return send({detail:"Use a valid HTTPS player URL for the selected provider"},422)}const t=stamp(),status=b.scheduled_at?"scheduled":"draft";const r=await env.DB.prepare("INSERT INTO broadcasts(title,description,mode,provider,embed_url,playback_url,thumbnail_url,scheduled_at,ends_at,recording_url,chat_enabled,status,created_at,updated_at,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(title,String(b.description||"").slice(0,3000),mode==="camera"?"direct":mode,provider,embed,safeUrl(b.playback_url),safeUrl(b.thumbnail_url),scheduledAt?scheduledAt.toISOString():null,endsAt?endsAt.toISOString():null,String(b.recording_url||""),b.chat_enabled?1:0,status,t,t,a.id).run();if(mode==="camera")await env.DB.prepare("INSERT INTO broadcast_camera_config(broadcast_id,created_at) VALUES(?,?)").bind(r.meta.last_row_id,t).run();await audit(env,a,"broadcast_created",title);return send({id:r.meta.last_row_id,message:"Broadcast created"},201)}
    m=p.match(/^\/api\/admin\/broadcasts\/(\d+)(?:\/(live|end|schedule|camera-ticket))?$/);if(m){const id=+m[1],action=m[2],row=await env.DB.prepare("SELECT b.*,CASE WHEN c.broadcast_id IS NULL THEN 0 ELSE 1 END AS camera_enabled,CASE WHEN c.broadcast_id IS NULL THEN b.mode ELSE 'camera' END AS display_mode FROM broadcasts b LEFT JOIN broadcast_camera_config c ON c.broadcast_id=b.id WHERE b.id=?").bind(id).first<any>();if(!row)return send({detail:"Broadcast not found"},404);
-    if(req.method==="PUT"&&!action){const b=await readBody(req),provider=String(b.provider??row.provider),mode=String(b.mode??row.display_mode??row.mode);let embed=String(row.embed_url||"");if(mode==="external"){embed=safeEmbed(provider,String(b.embed_url??row.embed_url));if(!embed)return send({detail:"Invalid supported HTTPS embed URL"},422)}await env.DB.prepare("UPDATE broadcasts SET title=?,description=?,mode=?,provider=?,embed_url=?,playback_url=?,thumbnail_url=?,scheduled_at=?,ends_at=?,recording_url=?,chat_enabled=?,updated_at=? WHERE id=?").bind(String(b.title??row.title).slice(0,140),String(b.description??row.description).slice(0,3000),mode==="camera"?"direct":mode,provider,embed,safeUrl(b.playback_url??row.playback_url),safeUrl(b.thumbnail_url??row.thumbnail_url),b.scheduled_at||null,b.ends_at||null,String(b.recording_url??row.recording_url),b.chat_enabled===undefined?row.chat_enabled:(b.chat_enabled?1:0),stamp(),id).run();if(mode==="camera")await env.DB.prepare("INSERT OR IGNORE INTO broadcast_camera_config(broadcast_id,created_at) VALUES(?,?)").bind(id,stamp()).run();else await env.DB.prepare("DELETE FROM broadcast_camera_config WHERE broadcast_id=?").bind(id).run();return send({message:"Broadcast updated"})}
+    if(req.method==="PUT"&&!action){const b=await readBody(req),provider=String(b.provider??row.provider),mode=String(b.mode??row.display_mode??row.mode);const startValue=b.scheduled_at===undefined?row.scheduled_at:b.scheduled_at,endValue=b.ends_at===undefined?row.ends_at:b.ends_at;const scheduledAt=startValue?new Date(startValue):null,endsAt=endValue?new Date(endValue):null;if(scheduledAt&&Number.isNaN(scheduledAt.getTime()))return send({detail:"Choose a valid broadcast start date and time."},422);if(endsAt&&(Number.isNaN(endsAt.getTime())||!scheduledAt||endsAt<=scheduledAt))return send({detail:"Automatic end time must be later than the scheduled start time."},422);let embed=String(row.embed_url||"");if(mode==="external"){embed=safeEmbed(provider,String(b.embed_url??row.embed_url));if(!embed)return send({detail:"Invalid supported HTTPS embed URL"},422)}await env.DB.prepare("UPDATE broadcasts SET title=?,description=?,mode=?,provider=?,embed_url=?,playback_url=?,thumbnail_url=?,scheduled_at=?,ends_at=?,recording_url=?,chat_enabled=?,updated_at=? WHERE id=?").bind(String(b.title??row.title).slice(0,140),String(b.description??row.description).slice(0,3000),mode==="camera"?"direct":mode,provider,embed,safeUrl(b.playback_url??row.playback_url),safeUrl(b.thumbnail_url??row.thumbnail_url),scheduledAt?scheduledAt.toISOString():null,endsAt?endsAt.toISOString():null,String(b.recording_url??row.recording_url),b.chat_enabled===undefined?row.chat_enabled:(b.chat_enabled?1:0),stamp(),id).run();if(mode==="camera")await env.DB.prepare("INSERT OR IGNORE INTO broadcast_camera_config(broadcast_id,created_at) VALUES(?,?)").bind(id,stamp()).run();else await env.DB.prepare("DELETE FROM broadcast_camera_config WHERE broadcast_id=?").bind(id).run();return send({message:"Broadcast updated"})}
     if(req.method==="POST"&&action==="live"){const live=await env.DB.prepare("SELECT COUNT(*) n FROM broadcasts WHERE status='live'").first<any>();if(row.status!=="live"&&live.n>=5)return send({detail:"Maximum 5 broadcasts can be live at once"},409);await env.DB.prepare("UPDATE broadcasts SET status='live',started_at=?,ended_at=NULL,updated_at=? WHERE id=?").bind(stamp(),stamp(),id).run();await audit(env,a,"broadcast_started",String(id));return send({message:"Broadcast is now marked live"})}
     if(req.method==="POST"&&action==="end"){await env.DB.prepare("UPDATE broadcasts SET status='ended',ended_at=?,updated_at=? WHERE id=?").bind(stamp(),stamp(),id).run();await audit(env,a,"broadcast_ended",String(id));return send({message:"Broadcast ended"})}
-    if(req.method==="POST"&&action==="schedule"){const b=await readBody(req);if(!b.scheduled_at||!Number.isFinite(Date.parse(b.scheduled_at)))return send({detail:"Valid scheduled_at required"},422);await env.DB.prepare("UPDATE broadcasts SET status='scheduled',scheduled_at=?,updated_at=? WHERE id=?").bind(new Date(b.scheduled_at).toISOString(),stamp(),id).run();return send({message:"Broadcast scheduled"})}
+    if(req.method==="POST"&&action==="schedule"){const b=await readBody(req);if(!b.scheduled_at||!Number.isFinite(Date.parse(b.scheduled_at)))return send({detail:"Choose a valid scheduled start date and time."},422);const start=new Date(b.scheduled_at),end=row.ends_at?new Date(row.ends_at):null;if(end&&end<=start)return send({detail:"Automatic end time must be later than the scheduled start time."},422);await env.DB.prepare("UPDATE broadcasts SET status='scheduled',scheduled_at=?,started_at=NULL,ended_at=NULL,updated_at=? WHERE id=?").bind(start.toISOString(),stamp(),id).run();return send({message:"Broadcast scheduled"})}
     if(req.method==="POST"&&action==="camera-ticket"){if(row.status!=="live"||row.display_mode!=="camera")return send({detail:"Start the camera broadcast before connecting"},409);const t=b64(crypto.getRandomValues(new Uint8Array(32)));await env.DB.prepare("INSERT INTO broadcast_events(broadcast_id,event_type,details,created_at) VALUES(?,'camera_ticket',?,?)").bind(id,await hash(t),stamp()).run();return send({ticket:t,expires_in:60})}
     if(req.method==="DELETE"&&!action){await env.DB.prepare("DELETE FROM broadcast_chat_messages WHERE broadcast_id=?").bind(id).run();await env.DB.prepare("DELETE FROM broadcast_events WHERE broadcast_id=?").bind(id).run();await env.DB.prepare("DELETE FROM broadcasts WHERE id=?").bind(id).run();return send({message:"Broadcast deleted"})}
    }
@@ -305,7 +463,7 @@ export default {
 async function processSchedule(env:Env){
  const t=stamp();const ended=await env.DB.prepare("UPDATE broadcasts SET status='ended',ended_at=?,updated_at=? WHERE status='live' AND ends_at IS NOT NULL AND ends_at<=?").bind(t,t,t).run();
  const live=await env.DB.prepare("SELECT COUNT(*) n FROM broadcasts WHERE status='live'").first<any>();const slots=Math.max(0,5-(live?.n||0));
- let started:any[]=[];if(slots){const due=await env.DB.prepare("SELECT id FROM broadcasts WHERE status='scheduled' AND scheduled_at IS NOT NULL AND scheduled_at<=? ORDER BY scheduled_at,id LIMIT ?").bind(t,slots).all<any>();for(const x of due.results||[]){const r=await env.DB.prepare("UPDATE broadcasts SET status='live',started_at=?,ended_at=NULL,updated_at=? WHERE id=? AND status='scheduled'").bind(t,t,x.id).run();if(r.meta.changes)started.push(x.id)}}
+ let started:any[]=[];if(slots){const due=await env.DB.prepare("SELECT id FROM broadcasts WHERE status='scheduled' AND scheduled_at IS NOT NULL AND scheduled_at<=? ORDER BY scheduled_at,id LIMIT ?").bind(t,slots).all<any>();for(const x of due.results||[]){const r=await env.DB.prepare("UPDATE broadcasts SET status='live',started_at=?,ended_at=NULL,updated_at=? WHERE id=? AND status='scheduled' AND (SELECT COUNT(*) FROM broadcasts WHERE status='live')<5").bind(t,t,x.id).run();if(r.meta.changes)started.push(x.id)}}
  return {ok:true,checked_at:t,started_broadcast_ids:started,ended_count:ended.meta.changes,max_simultaneous_live:5};
 }
 export class BroadcastRoom {

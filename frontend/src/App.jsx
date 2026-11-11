@@ -345,10 +345,63 @@ function CommunityList({token,canDelete}){
 
 function AdsDashboard({token,ads,onRefresh,onNotice,onError}){
   const empty={title:"",description:"",image_url:"",target_url:"",placement:"home",active:true};
-  const [form,setForm]=useState(empty),[editing,setEditing]=useState(null),[busy,setBusy]=useState(false);
-  async function save(e){e.preventDefault();setBusy(true);onError("");try{const url=editing?`/api/admin/ads/${editing}`:"/api/admin/ads";await api(url,{method:editing?"PUT":"POST",token,body:JSON.stringify(form)});setForm(empty);setEditing(null);await onRefresh();onNotice("Ad campaign saved.");}catch(err){onError(err.message);}finally{setBusy(false);}}
-  async function remove(id){if(!window.confirm("Delete this ad campaign?"))return;try{await api(`/api/admin/ads/${id}`,{method:"DELETE",token});await onRefresh();onNotice("Ad campaign deleted.");}catch(e){onError(e.message);}}
-  return <div className="ads-dashboard"><section className="ads-panel"><div className="section-tag">SUPER ADMIN ONLY</div><h2>{editing?"Edit ad campaign":"Create ad campaign"}</h2><p>Manage clearly labelled sponsored placements for partner websites, platforms and online stores. This does not process advertiser payments.</p><form onSubmit={save} className="ads-form"><input required minLength="3" placeholder="Campaign / advertiser title" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/><input placeholder="Short description" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/><input required type="url" placeholder="Image URL (HTTPS)" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})}/><input required type="url" placeholder="Destination website URL (HTTPS)" value={form.target_url} onChange={e=>setForm({...form,target_url:e.target.value})}/><select value={form.placement} onChange={e=>setForm({...form,placement:e.target.value})}><option value="home">Homepage</option><option value="news">News section</option><option value="stories">Stories section</option></select><label><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Campaign active</label><div><button className="btn light" disabled={busy}>{busy?"Saving…":editing?"Update campaign":"Save campaign"}</button>{editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty)}}>Cancel</button>}</div></form></section><section className="ads-panel"><h2>Campaign performance</h2>{ads.map(ad=><article className="admin-item" key={ad.id}><div><b>{ad.title}</b><small>{ad.placement} · {ad.active?"Active":"Paused"} · {ad.impressions} impressions · {ad.clicks} clicks</small></div><div><button onClick={()=>{setEditing(ad.id);setForm({...empty,...ad,active:!!ad.active})}}>Edit</button><button onClick={()=>remove(ad.id)}>Delete</button></div></article>)}{!ads.length&&<p>No ad campaigns yet.</p>}</section></div>;
+  const [form,setForm]=useState(empty),[editing,setEditing]=useState(null),[busy,setBusy]=useState(false),[actionId,setActionId]=useState(null);
+  const campaigns=Array.isArray(ads)?ads:[];
+  async function save(e){
+    e.preventDefault();setBusy(true);onError("");
+    try{
+      const url=editing?`/api/admin/ads/${editing}`:"/api/admin/ads";
+      await api(url,{method:editing?"PUT":"POST",token,body:JSON.stringify(form)});
+      setForm(empty);setEditing(null);await onRefresh();onNotice("Ad campaign saved.");
+    }catch(err){onError(err.message||"Could not save ad campaign.");}
+    finally{setBusy(false);}
+  }
+  async function remove(id){
+    if(!window.confirm("Delete this ad campaign?"))return;
+    setActionId(id);onError("");
+    try{await api(`/api/admin/ads/${id}`,{method:"DELETE",token});await onRefresh();onNotice("Ad campaign deleted.");}
+    catch(e){onError(e.message||"Could not delete ad campaign.");}
+    finally{setActionId(null);}
+  }
+  async function toggleActive(ad){
+    setActionId(ad.id);onError("");
+    try{
+      await api(`/api/admin/ads/${ad.id}`,{method:"PUT",token,body:JSON.stringify({
+        title:ad.title,description:ad.description||"",image_url:ad.image_url,target_url:ad.target_url,
+        placement:ad.placement,active:!(ad.active===true||Number(ad.active)===1)
+      })});
+      await onRefresh();onNotice((ad.active===true||Number(ad.active)===1)?"Ad campaign paused.":"Ad campaign activated.");
+    }catch(e){onError(e.message||"Could not update campaign status.");}
+    finally{setActionId(null);}
+  }
+  const panel={background:"#fff",border:"1px solid #e8e8ec",borderRadius:14,padding:20,minWidth:0};
+  const field={width:"100%",boxSizing:"border-box",padding:"11px 12px",border:"1px solid #d8dbe3",borderRadius:8,font:"inherit",background:"#fff"};
+  const isActive=ad=>ad.active===true||Number(ad.active)===1;
+  return <div className="ads-dashboard" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,360px),1fr))",gap:18,alignItems:"start",width:"100%",minWidth:0}}>
+    <section className="ads-panel" style={panel}>
+      <div className="section-tag">SUPER ADMIN ONLY</div>
+      <h2>{editing?"Edit ad campaign":"Create ad campaign"}</h2>
+      <p>Manage clearly labelled sponsored placements for partner websites, platforms and online stores. This does not process advertiser payments.</p>
+      <form onSubmit={save} className="ads-form" style={{display:"grid",gap:11}}>
+        <input style={field} required minLength="3" maxLength="140" placeholder="Campaign / advertiser title" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/>
+        <textarea style={{...field,minHeight:90,resize:"vertical"}} placeholder="Short description" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
+        <input style={field} required type="url" placeholder="Image URL (HTTPS)" value={form.image_url} onChange={e=>setForm({...form,image_url:e.target.value})}/>
+        <input style={field} required type="url" placeholder="Destination website URL (HTTPS)" value={form.target_url} onChange={e=>setForm({...form,target_url:e.target.value})}/>
+        <select style={field} value={form.placement} onChange={e=>setForm({...form,placement:e.target.value})}><option value="home">Homepage</option><option value="news">News section</option><option value="stories">Stories section</option></select>
+        <label style={{display:"flex",alignItems:"center",gap:9}}><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})}/> Campaign active</label>
+        <div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="btn light" disabled={busy}>{busy?"Saving…":editing?"Update campaign":"Save campaign"}</button>{editing&&<button type="button" onClick={()=>{setEditing(null);setForm(empty)}}>Cancel</button>}</div>
+      </form>
+    </section>
+    <section className="ads-panel" style={panel}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><h2 style={{margin:0}}>Campaign performance</h2><button type="button" onClick={onRefresh}>Refresh</button></div>
+      <p style={{color:"#697080",fontSize:13}}>Impressions and clicks are recorded when an active campaign is shown or opened.</p>
+      {campaigns.map(ad=><article className="admin-item" key={ad.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",padding:"14px 0",borderTop:"1px solid #e5e7eb"}}>
+        <div style={{minWidth:0,flex:"1 1 180px"}}><b>{ad.title}</b><small style={{display:"block",color:"#697080",marginTop:5}}>{ad.placement} · {isActive(ad)?"Active":"Paused"} · {Number(ad.impressions||0)} impressions · {Number(ad.clicks||0)} clicks</small></div>
+        <div style={{display:"flex",gap:6,flexWrap:"wrap"}}><button type="button" onClick={()=>{setEditing(ad.id);setForm({...empty,...ad,active:isActive(ad)})}}>Edit</button><button type="button" disabled={actionId===ad.id} onClick={()=>toggleActive(ad)}>{actionId===ad.id?"Working…":isActive(ad)?"Pause":"Activate"}</button><button type="button" disabled={actionId===ad.id} onClick={()=>remove(ad.id)}>Delete</button></div>
+      </article>)}
+      {!campaigns.length&&<p style={{color:"#697080"}}>No ad campaigns yet. Create a campaign using the form.</p>}
+    </section>
+  </div>;
 }
 
 function AdminTeamAvatar({url,token,name}){
