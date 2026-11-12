@@ -100,7 +100,15 @@ async function adminFor(req:Request,env:Env){
   }catch{return null}
 }
 async function audit(env:Env,a:any,action:string,details=""){try{await env.DB.prepare("INSERT INTO audit_logs(admin_id,username,action,details,created_at) VALUES(?,?,?,?,?)").bind(a?.id??null,a?.username??"system",action,String(details).slice(0,500),stamp()).run()}catch{}}
-function has(a:any,p:string){if(!a)return false;if(a.role==="super_admin")return true;try{return JSON.parse(a.permissions||"[]").includes(p)}catch{return false}}
+function has(a:any,p:string){
+ if(!a)return false;if(a.role==="super_admin")return true;
+ try{
+  const saved=typeof a.permissions==="string"?JSON.parse(a.permissions||"[]"):a.permissions;
+  if(!Array.isArray(saved))return false;
+  const aliases=p==="community"?["community","subscribers"]:p==="subscribers"?["subscribers","community"]:[p];
+  return aliases.some(key=>saved.includes(key));
+ }catch{return false}
+}
 async function setting(env:Env,key:string,def=""){const r=await env.DB.prepare("SELECT value FROM platform_settings WHERE key=?").bind(key).first<any>();return r?.value??def}
 async function setSetting(env:Env,key:string,value:string){await env.DB.prepare("INSERT INTO platform_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key,value).run()}
 async function lockCheck(env:Env){return (await setting(env,"maintenance_mode","0"))==="1"}
@@ -129,7 +137,7 @@ function broadcastPublic(r:any){return r?{...r,chat_enabled:!!r.chat_enabled}:nu
 // Per-isolate caches keep public feed requests within reasonable upstream limits.
 let NEWS_CACHE:{at:number;data:any}|null=null;
 let SOCIAL_CACHE:{at:number;data:any}|null=null;
-let HOPE_AI_RATE:{at:number;count:number}={at:0,count:0};
+const HOPE_AI_RATE=new Map<string,{at:number;count:number}>();
 const DEFAULT_RSS=[
  "https://feeds.bbci.co.uk/news/world/rss.xml",
  "https://www.theguardian.com/world/rss",
@@ -313,10 +321,22 @@ export default {
    if(p==="/api/hope-ai/status"&&req.method==="GET"){const items=await hopeKnowledge(env),saved=await setting(env,"hope_ai_enabled",items.length?"1":"0");return send({enabled:saved==="1"&&items.length>0,mode:env.AI?"workers-ai-grounded":"grounded-retrieval",configured:items.length>0})}
    if(p==="/api/hope-ai/chat"&&req.method==="POST"){
     const knowledgeToggle=await setting(env,"hope_ai_enabled",(await hopeKnowledge(env)).length?"1":"0");if(knowledgeToggle!=="1")return send({detail:"Hope AI is currently turned off."},503);
+    const ip=req.headers.get("CF-Connecting-IP")||"unknown",now=Date.now(),windowMs=60000;
+    const prior=HOPE_AI_RATE.get(ip);
+    if(!prior||now-prior.at>=windowMs)HOPE_AI_RATE.set(ip,{at:now,count:1});
+    else if(prior.count>=8)return send({detail:"Hope AI rate limit reached. Please try again in a minute."},429);
+    else prior.count++;
+    if(HOPE_AI_RATE.size>5000){for(const [key,value] of HOPE_AI_RATE)if(now-value.at>windowMs)HOPE_AI_RATE.delete(key)}
     const b=await readBody(req),q=String(b.message||"").trim();if(!q||q.length>1200)return send({detail:"Enter a question of 1–1200 characters."},422);
     const items=await hopeKnowledge(env);if(!items.length)return send({detail:"Hope AI has no published knowledge yet."},503);
-    const terms=new Set(normalizeAI(q).split(" ").filter(x=>x.length>2));
-    const ranked=items.map(x=>{const text=normalizeAI(`${x.question} ${x.answer}`),score=[...terms].filter(t=>text.includes(t)).length;return {...x,score}}).filter(x=>x.score>0).sort((x,y)=>y.score-x.score).slice(0,5);
+    const stop=new Set(["the","and","for","with","what","when","where","which","who","whom","how","why","does","did","are","is","was","were","can","could","would","should","about","from","that","this","have","has","tell","please","into","your","you","our","their","there","them","they","its","all"]);
+    const terms=[...new Set(normalizeAI(q).split(" ").filter(x=>x.length>2&&!stop.has(x)))];
+    const ranked=items.map(x=>{
+      const question=normalizeAI(x.question),answer=normalizeAI(x.answer),combined=question+" "+answer;
+      let score=0;for(const term of terms){if(question.includes(term))score+=4;if(answer.includes(term))score+=1;if(combined.includes(term))score+=0.25}
+      const phrase=normalizeAI(q);if(phrase.length>5&&question.includes(phrase))score+=8;
+      return {...x,score};
+    }).filter(x=>x.score>0).sort((x,y)=>y.score-x.score).slice(0,5);
     if(!ranked.length)return send({answer:"I couldn't find a reliable answer in Voice With Hope's published information yet. Try asking about a specific story or approved issue.",mode:"grounded-retrieval",sources_used:0});
     const context=ranked.map((x,i)=>`[${i+1}] ${x.question}\\n${x.answer}`).join("\\n\\n").slice(0,12000);
     if(env.AI){
@@ -359,7 +379,7 @@ export default {
   });
 }
 if(!ok)return send({detail:"Invalid credentials"},401);await env.DB.prepare("DELETE FROM admin_login_attempts WHERE address_key=?").bind(key).run();await env.DB.prepare("UPDATE admins SET last_login=? WHERE id=?").bind(stamp(),row.id).run();const ad={id:row.id,username:row.username,role:row.role};await audit(env,ad,"login","Administrator signed in");return send({access_token:await token(env,ad),token_type:"bearer",expires_in:3600,admin:ad})}
-   if(p==="/api/admin/me"&&req.method==="GET")return send({id:a.id,username:a.username,role:a.role,permissions:JSON.parse(a.permissions||"[]"),profile_image_url:a.profile_image_url||""});
+   if(p==="/api/admin/me"&&req.method==="GET")return send({id:a.id,username:a.username,role:a.role,permissions:(()=>{try{return Array.isArray(a.permissions)?a.permissions:JSON.parse(a.permissions||"[]")}catch{return[]}})(),profile_image_url:a.profile_image_url?"/api/admin/me/avatar":""});
    if(p.startsWith("/uploads/")&&req.method==="GET"){if(!env.MEDIA)return send({detail:"Media storage is not configured"},503);let key="";try{key=decodeURIComponent(p.slice("/uploads/".length))}catch{return send({detail:"Invalid media key"},400)}if(!/^(videos\/[A-Za-z0-9-]+\.(mp4|webm|ogv|mov)|images\/[A-Za-z0-9-]+\.(jpg|png|webp))$/i.test(key))return send({detail:"Invalid media key"},400);const obj=await env.MEDIA.get(key);if(!obj)return send({detail:"Media not found"},404);const h=new Headers(cors);obj.writeHttpMetadata(h);h.set("cache-control","public, max-age=31536000, immutable");return new Response(obj.body,{headers:h})}
    if(p==="/api/admin/me/avatar"&&req.method==="GET"){if(!env.MEDIA)return send({detail:"Media storage is not configured"},503);const key=String(a.profile_image_url||"").replace(/^r2:/,"");if(!key)return send({detail:"Profile picture not found"},404);const obj=await env.MEDIA.get(key);if(!obj)return send({detail:"Profile picture not found"},404);const h=new Headers(cors);obj.writeHttpMetadata(h);h.set("cache-control","private, no-store");return new Response(obj.body,{headers:h})}
    m=p.match(/^\/api\/admin\/admins\/(\d+)\/avatar$/);if(m&&req.method==="GET"){if(!env.MEDIA)return send({detail:"Media storage is not configured"},503);const av=await env.DB.prepare("SELECT profile_image_url FROM admins WHERE id=?").bind(+m[1]).first<any>();if(!av)return send({detail:"Admin not found"},404);const key=String(av.profile_image_url||"").replace(/^r2:/,"");if(!key)return send({detail:"Profile picture not found"},404);const obj=await env.MEDIA.get(key);if(!obj)return send({detail:"Profile picture not found"},404);const h=new Headers(cors);obj.writeHttpMetadata(h);h.set("cache-control","private, no-store");return new Response(obj.body,{headers:h})}

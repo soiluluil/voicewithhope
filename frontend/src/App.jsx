@@ -465,7 +465,7 @@ function Admin(){
   useEffect(()=>{
     if(!token||!me?.profile_image_url){setAvatarSrc("");return;}
     let active=true,objectUrl="";
-    fetch(API+me.profile_image_url,{headers:{Authorization:"Bearer "+token}})
+    fetch(API+me.profile_image_url+(me.profile_image_url.includes("?")?"&":"?")+"_="+Date.now(),{headers:{Authorization:"Bearer "+token},cache:"no-store"})
       .then(response=>{if(!response.ok)throw new Error("Could not load profile picture");return response.blob();})
       .then(blob=>{if(active){objectUrl=URL.createObjectURL(blob);setAvatarSrc(objectUrl);}})
       .catch(()=>{if(active)setAvatarSrc("");});
@@ -480,9 +480,19 @@ function Admin(){
           api("/api/admin/login-history?limit=200",{token})
         ]);
         setAdmins(rows);setLoginHistory(history);
-        setPermissionDrafts(Object.fromEntries(rows.map(a=>[a.id,a.permissions||[]])));
+        setPermissionDrafts(prev=>Object.fromEntries(rows.map(a=>{
+          let saved=a.permissions;
+          if(typeof saved==="string"){try{saved=JSON.parse(saved)}catch{saved=[]}}
+          const normalized=Array.isArray(saved)?[...new Set(saved.filter(x=>typeof x==="string"))]:[];
+          // Preserve the in-progress draft for rows already being edited; otherwise use D1.
+          return [a.id,Array.isArray(prev[a.id])?prev[a.id]:normalized];
+        })));
       }
-      if(t==="backups"&&isSuper)setBackups(await api("/api/admin/backups",{token}));
+      if(t==="backups"&&isSuper){
+        // D1 snapshots/restore are managed in Cloudflare, not as local Worker files.
+        setBackups([]);
+        setHealth(await api("/api/admin/health",{token}));
+      }
       if(t==="audit"&&isSuper){
         const [logs,events]=await Promise.all([
           api("/api/admin/audit",{token}),
@@ -515,6 +525,7 @@ function Admin(){
       setError("");setNotice("");
       const result=await api("/api/admin/me/avatar",{method:"POST",token,body:data});
       setMe(current=>({...current,profile_image_url:result.profile_image_url}));
+      setAvatarSrc("");
       setNotice("Profile picture updated.");
     }catch(err){setError(err.message);}
   }
@@ -792,12 +803,7 @@ function Admin(){
             <div className="admin-login-meta"><span>{[x.city,x.country].filter(v=>v&&v!=="Unknown").join(", ")||"Location unknown"}</span><small>{x.device} · {x.browser}</small></div>
           </div>):<p style={mutedStyle}>No administrator login events have been recorded yet. New logins will appear here.</p>}
         </div>
-<div style={panelStyle}>
-  <h2>Database protection</h2>
-  <p style={mutedStyle}>This site uses Cloudflare D1. Local SQLite backup files and one-click restore are not supported by this Worker, so these controls are intentionally disabled rather than showing fake backup records.</p>
-  <p style={mutedStyle}>Before applying migrations or making production changes, use the D1 database's Cloudflare-managed Time Travel / backup features in the Cloudflare dashboard. Verify a restore point is available before proceeding.</p>
-  <p style={mutedStyle}>The application will never automatically overwrite or reset the production database.</p>
-</div>
+
         <div style={panelStyle}>
           <div className="activity-log-heading">
             <div><h2>Recent administrator activity</h2><p style={mutedStyle}>Activity records can be permanently cleared by the Super Admin.</p></div>
@@ -811,12 +817,25 @@ function Admin(){
           {securityEvents.length?securityEvents.map(x=><div className="admin-item" key={x.id}><div><b>{x.event}</b><small>{x.username} · {x.details} · {new Date(x.created_at).toLocaleString()}</small></div></div>):<p style={mutedStyle}>No protected security events recorded.</p>}
         </div>
       </>}
+      {tab==="backups"&&isSuper&&<>
+        <div style={panelStyle}>
+          <div className="section-tag">CLOUDFLARE D1</div>
+          <h2>Database protection</h2>
+          <p>Voice With Hope uses Cloudflare D1 for production data. This Worker cannot create local SQLite backup files or safely restore D1 snapshots through the application API.</p>
+          <div className="admin-item"><div><b>Worker API</b><small>{health?.api||"Not checked"}</small></div></div>
+          <div className="admin-item"><div><b>D1 connection</b><small>{health?.database||"Not checked"} · {health?.database_integrity||"—"}</small></div></div>
+          <div className="admin-item"><div><b>Core records</b><small>{health?.counts?Object.entries(health.counts).map(([k,v])=>`${k}: ${v}`).join(" · "):"Health check not available"}</small></div></div>
+          <p style={mutedStyle}>For backups and point-in-time recovery, open Cloudflare Dashboard → Storage & databases → D1 → voice-with-hope-db. Check the available Time Travel/recovery options before any production migration.</p>
+          <p style={mutedStyle}>No reset, overwrite, or destructive restore action is exposed here. This protects the existing production records.</p>
+          <button type="button" onClick={()=>refreshTab("backups")}>Refresh database status</button>
+        </div>
+      </>}
       {tab==="security"&&isSuper&&<>
         <div style={panelStyle}>
           <h2>Security status</h2>
           <div style={{...panelStyle,marginTop:14,marginBottom:14,background:"#f8f9fc"}}>
             <h3 style={{margin:"0 0 8px"}}>Hope AI chatbot</h3>
-            <p style={mutedStyle}>Offline knowledge base · {hopeAISettings.knowledge_base_questions??0} prepared questions</p>
+            <p style={mutedStyle}>Published stories + approved issues · {hopeAISettings.knowledge_base_questions??0} knowledge entries · {hopeAISettings.mode||"grounded retrieval"}</p>
             <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
               <b>Chatbot status: {hopeAISettings.enabled?"ON":"OFF"}</b>
               <button type="button" style={{...buttonStyle,background:hopeAISettings.enabled?"#b42332":"#176b3a",color:"#fff"}} onClick={()=>updateHopeAI(!hopeAISettings.enabled)}>{hopeAISettings.enabled?"Turn Hope AI OFF":"Turn Hope AI ON"}</button>
