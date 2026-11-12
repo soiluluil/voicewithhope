@@ -17,6 +17,12 @@
       "migrations_dir": "migrations"
     }
   ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "voicewithhope-media"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
