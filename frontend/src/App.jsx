@@ -12,7 +12,13 @@ import peopleUnity from "./assets/people-unity.jpg";
 
 
 
-const API=import.meta.env.VITE_API_URL||(import.meta.env.DEV?"http://127.0.0.1:8000":"");
+// Production defaults to the Cloudflare Worker. VITE_API_URL can override this at build time.
+const API=(import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8000" : "https://voicewithhope.withsohil.workers.dev")).replace(/\/+$/,"");
+function normalizePermissions(value){
+  if(Array.isArray(value))return value.filter(x=>typeof x==="string");
+  if(typeof value==="string"){try{const parsed=JSON.parse(value);return Array.isArray(parsed)?parsed.filter(x=>typeof x==="string"):[];}catch{return [];}}
+  return [];
+}
 async function api(path,opts={}){const isForm=opts.body instanceof FormData;const headers={...(isForm?{}:{"Content-Type":"application/json"}),...(opts.token?{Authorization:"Bearer "+opts.token}:{}),...opts.headers};const r=await fetch(API+path,{...opts,headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||"Something went wrong");return d}
 
 function trackPage(page){
@@ -31,7 +37,7 @@ function applyThemeConfig(config){
     const personal=localStorage.getItem("vwh_mode_preference");
     if(personal==="dark"||personal==="light") mode=personal;
   }catch(_){}
-  const accent=/^#[0-9a-fA-F]{6}$/.test(config?.accent_color||"")?config.accent_color:"#c9162b";
+  const accent=/^#[0-9a-fA-F]{6}$/.test(config?.accent_color||"")?config.accent_color:"#760018";
   document.documentElement.dataset.vwhTheme="original";
   document.documentElement.dataset.vwhMode=mode;
   document.documentElement.style.setProperty("--red",accent);
@@ -63,11 +69,11 @@ function AnalyticsTracker(){
 }
 
 function AppearanceSettings({token}){
-  const [mode,setMode]=useState("light"),[imageUrl,setImageUrl]=useState(""),[communityImageUrl,setCommunityImageUrl]=useState(""),[storiesImageUrl,setStoriesImageUrl]=useState(""),[donateImageUrl,setDonateImageUrl]=useState(""),[accentColor,setAccentColor]=useState("#c9162b");
+  const [mode,setMode]=useState("light"),[imageUrl,setImageUrl]=useState(""),[communityImageUrl,setCommunityImageUrl]=useState(""),[storiesImageUrl,setStoriesImageUrl]=useState(""),[donateImageUrl,setDonateImageUrl]=useState(""),[accentColor,setAccentColor]=useState("#760018");
   const [history,setHistory]=useState([]),[saving,setSaving]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
   async function loadHistory(){try{setHistory(await api("/api/admin/homepage-images",{token}));}catch(e){setError(e.message);}}
   useEffect(()=>{
-    api("/api/theme").then(config=>{setMode(config.mode==="dark"?"dark":"light");setImageUrl(config.hero_image_url||"");setCommunityImageUrl(config.community_image_url||"");setStoriesImageUrl(config.stories_image_url||"");setDonateImageUrl(config.donate_image_url||"");setAccentColor(/^#[0-9a-fA-F]{6}$/.test(config.accent_color||"")?config.accent_color:"#c9162b");}).catch(e=>setError(e.message));
+    api("/api/theme").then(config=>{setMode(config.mode==="dark"?"dark":"light");setImageUrl(config.hero_image_url||"");setCommunityImageUrl(config.community_image_url||"");setStoriesImageUrl(config.stories_image_url||"");setDonateImageUrl(config.donate_image_url||"");setAccentColor(/^#[0-9a-fA-F]{6}$/.test(config.accent_color||"")?config.accent_color:"#760018");}).catch(e=>setError(e.message));
     loadHistory();
   },[token]);
   async function save(e){
@@ -94,7 +100,7 @@ function AppearanceSettings({token}){
       <button type="button" className={mode==="light"?"chosen":""} onClick={()=>setMode("light")}><Sun size={17}/> Light mode</button>
       <button type="button" className={mode==="dark"?"chosen":""} onClick={()=>setMode("dark")}><Moon size={17}/> Dark mode</button>
     </div></div>
-    <div className="appearance-field"><b>Website accent colour</b><div className="accent-color-control"><input aria-label="Website accent colour" type="color" value={accentColor} onChange={e=>setAccentColor(e.target.value)}/><span>{accentColor.toUpperCase()}</span><button type="button" onClick={()=>setAccentColor("#1769d2")}>Blue</button><button type="button" onClick={()=>setAccentColor("#c9162b")}>Original red</button></div></div>
+    <div className="appearance-field"><b>Website accent colour</b><div className="accent-color-control"><input aria-label="Website accent colour" type="color" value={accentColor} onChange={e=>setAccentColor(e.target.value)}/><span>{accentColor.toUpperCase()}</span><button type="button" onClick={()=>setAccentColor("#1769d2")}>Blue</button><button type="button" onClick={()=>setAccentColor("#760018")}>Burgundy</button></div></div>
     <label className="appearance-field"><b>Homepage full-screen background image URL</b><input type="url" placeholder="Paste a direct public image URL (https://...)" value={imageUrl} onChange={e=>setImageUrl(e.target.value)}/></label>
     <p className="appearance-help">Use a direct image URL. The image is displayed as a full-screen cover background and automatically adapts to desktop and mobile screens. When you replace it, the previous URL is saved in image history.</p>
     <label className="appearance-field"><b>Community Image URL</b><input type="url" placeholder="Paste a direct public community image URL (https://...)" value={communityImageUrl} onChange={e=>setCommunityImageUrl(e.target.value)}/></label>
@@ -117,28 +123,29 @@ function Header(){
     const sync=()=>setDark(document.body.dataset.vwhMode==="dark");
     window.addEventListener("vwh-theme-change",sync);
     let alive=true;
-    const checkLive=()=>api("/api/broadcasts/current").then(d=>{if(alive)setLiveCount((d.broadcasts|| (d.broadcast?[d.broadcast]:[])).length);}).catch(()=>{if(alive)setLiveCount(0);});
+    const checkLive=()=>api("/api/broadcasts/current").then(d=>{if(alive)setLiveCount((d.broadcasts||(d.broadcast?[d.broadcast]:[])).length);}).catch(()=>{if(alive)setLiveCount(0);});
     checkLive();const timer=setInterval(checkLive,15000);
     return()=>{alive=false;clearInterval(timer);window.removeEventListener("vwh-theme-change",sync);};
   },[]);
   function toggleMode(){
     const next=dark?"light":"dark";
     try{localStorage.setItem("vwh_mode_preference",next);}catch(_){}
-    document.documentElement.dataset.vwhMode=next;
-    document.body.dataset.vwhMode=next;
-    setDark(next==="dark");
-    window.dispatchEvent(new Event("vwh-theme-change"));
+    document.documentElement.dataset.vwhMode=next;document.body.dataset.vwhMode=next;setDark(next==="dark");window.dispatchEvent(new Event("vwh-theme-change"));
   }
-  return <header className="nav">
-    <Link to="/" className="brand"><img src={logo}/><span>VOICE <i>WITH</i> HOPE</span></Link>
-    {liveCount>0&&<a className="nav-live-button nav-live-global" href="/#broadcast" aria-label={`${liveCount} live broadcast${liveCount===1?"":"s"} available`}><span className="nav-live-dot"/> LIVE BROADCAST{liveCount>1?` · ${liveCount}`:""}</a>}
-    <button className="mobile" type="button" aria-label={open?"Close navigation menu":"Open navigation menu"} aria-expanded={open} aria-controls="primary-navigation" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
-    <nav id="primary-navigation" className={open?"show":""}>
-      <a href="/" onClick={()=>setOpen(false)}>Home</a><a href="/#global-pulse" onClick={()=>setOpen(false)}>News</a><a href="/#issues" onClick={()=>setOpen(false)}>Global issues</a><a href="/#community" onClick={()=>setOpen(false)}>Community</a><a href="/#stories" onClick={()=>setOpen(false)}>Stories</a><Link to="/donate" onClick={()=>setOpen(false)}>Support us</Link>
-      <button type="button" className="nav-mode-toggle" onClick={toggleMode} aria-label={dark?"Switch to light mode":"Switch to dark mode"} title={dark?"Switch to light mode":"Switch to dark mode"}>{dark?<Sun size={16}/>:<Moon size={16}/>}<span>{dark?"Light":"Dark"}</span></button>
-      <Link to="/admin" className="nav-admin" onClick={()=>setOpen(false)}>Admin <ArrowUpRight size={15}/></Link>
-    </nav>
-  </header>;
+  return <>
+    <div className="newsroom-topline"><span>A global platform for people, rights and change.</span><div><Link to="/donate">Donate</Link><a href="#community">Join community</a><a href="#community">Support</a></div></div>
+    <header className="nav newsroom-nav">
+      <Link to="/" className="brand"><img src={logo} alt="Voice With Hope raised fist logo"/><span>VOICE <i>WITH</i> HOPE</span></Link>
+      <div className="brand-motto">Independent coverage.<br/>People. Movements. Justice.</div>
+      <button className="mobile" type="button" aria-label={open?"Close navigation menu":"Open navigation menu"} aria-expanded={open} aria-controls="primary-navigation" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
+      <nav id="primary-navigation" className={open?"show":""}>
+        <a href="/#home" onClick={()=>setOpen(false)}>Home</a><a href="/#global-pulse" onClick={()=>setOpen(false)}>News</a><a href="/#issues" onClick={()=>setOpen(false)}>Global issues</a><a href="/#community" onClick={()=>setOpen(false)}>Community</a><a href="/#stories" onClick={()=>setOpen(false)}>Stories</a><Link to="/donate" onClick={()=>setOpen(false)}>Support</Link>
+        <button type="button" className="nav-mode-toggle" onClick={toggleMode} aria-label={dark?"Switch to light mode":"Switch to dark mode"} title={dark?"Switch to light mode":"Switch to dark mode"}>{dark?<Sun size={16}/>:<Moon size={16}/>}<span>{dark?"Light":"Dark"}</span></button>
+        <Link to="/admin" className="nav-admin" onClick={()=>setOpen(false)}>Admin <ArrowUpRight size={15}/></Link>
+      </nav>
+    </header>
+    <div className="newsroom-categorybar"><a href="/#global-pulse">World</a><a href="/#global-pulse">Europe</a><a href="/#global-pulse">Politics</a><a href="/#issues">Human Rights</a><a href="/#global-pulse">Environment</a><a href="/#stories">Culture</a><a href="/#community">Community</a><a href="/#stories">Stories</a><a href="/#broadcast">Live {liveCount>0&&<b className="category-live-count">{liveCount}</b>}</a><a href="/#issues">＋ Submit an issue</a></div>
+  </>;
 }
 function Globe(){return <div className="globe-wrap" aria-hidden="true"><div className="globe"><div className="globe-lines"/><div className="globe-glow"/></div><span className="orbit orbit-a"/><span className="orbit orbit-b"/></div>}
 
@@ -187,7 +194,7 @@ function SocialPulseStrip(){
   useEffect(()=>{let alive=true;const load=()=>api("/api/social/pulse").then(x=>{if(alive)setData(x)}).catch(e=>{if(alive)setData({items:[],enabled:true,message:e.message})});load();const id=setInterval(load,120000);return()=>{alive=false;clearInterval(id)};},[]);
   return <div className="social-pulse-strip">
     <div className="social-pulse-label"><span className="live-dot"/> COMMUNITY PULSE <small>BLUESKY + MASTODON</small></div>
-    <div className="social-pulse-items">{data.items?.length?data.items.slice(0,15).map(x=><a key={x.id} href={x.url} target="_blank" rel="noopener noreferrer"><b>{x.source} · @{x.username||"user"}</b> {x.text}</a>):<span>{data.message||"No matching public posts are available right now."}</span>}</div>
+    <div className="social-pulse-items">{data.items?.length?data.items.slice(0,50).map(x=><a key={x.id} href={x.url} target="_blank" rel="noopener noreferrer" title={x.title||x.text}><b>{x.source} · @{x.username||"user"}</b><span>{(x.title||x.text||"").split(/\\r?\\n/)[0]}</span></a>):<span>{data.message||"No matching public posts are available right now."}</span>}</div>
     {data.errors?.length>0&&<small className="social-pulse-note">{data.errors.join(" · ")}</small>}
     <small className="social-pulse-note">Public posts from independent social platforms · automatic refresh every 2 minutes · open the original post for full context</small>
   </div>;
@@ -199,6 +206,11 @@ function SponsoredAds({placement="home"}){
   return <section className="sponsored-section"><div className="section-tag">PARTNER MESSAGE · SPONSORED</div><div className="sponsored-grid">{items.map(x=><a className="sponsored-card" key={x.id} href={x.target_url} target="_blank" rel="sponsored noopener noreferrer" onClick={()=>api(`/api/ads/${x.id}/click`,{method:"POST"}).catch(()=>{})}><img src={x.image_url} alt="" loading="lazy"/><div><small>SPONSORED</small><h3>{x.title}</h3><p>{x.description}</p><span>Visit partner ↗</span></div></a>)}</div></section>;
 }
 
+function postCoverImage(post){
+  if(post?.image_url)return post.image_url;
+  try{const images=JSON.parse(post?.images_json||"[]");return Array.isArray(images)?(images.find(x=>typeof x==="string"&&x.trim())||""):"";}catch{return "";}
+}
+function resolvePostImage(value){return value?(value.startsWith("http")?value:`${API}${value.startsWith("/")?"":"/"}${value}`):"";}
 function sortIssuesBySupport(list){return [...(Array.isArray(list)?list:[])].sort((a,b)=>(Number(b.votes)||0)-(Number(a.votes)||0));}
 function sortHomeItems(list, mode) {
   const items = [...(Array.isArray(list) ? list : [])];
@@ -242,7 +254,7 @@ function HomeSortControls({value,onChange,label}){
   return <div className="home-sort-controls" role="group" aria-label={label}>{homeSortOptions.map(([key,text])=><button type="button" key={key} className={value===key?"active":""} aria-pressed={value===key} onClick={()=>onChange(key)}>{text}</button>)}</div>;
 }
 
-function Home(){const [posts,setPosts]=useState([]),[issues,setIssues]=useState([]),[msg,setMsg]=useState(""),[expandedIssues,setExpandedIssues]=useState([]),[issueSort,setIssueSort]=useState("most"),[storySort,setStorySort]=useState("relevant"),[storySupport,setStorySupport]=useState(null),[storySupportBusy,setStorySupportBusy]=useState(false);const [issue,setIssue]=useState({title:"",region:"",category:"Human rights",description:""});const [issueSubmitting,setIssueSubmitting]=useState(false);const [email,setEmail]=useState("");const [region,setRegion]=useState("");const [emailOptIn,setEmailOptIn]=useState(false);const [heroSettings,setHeroSettings]=useState({hero_mode:"fixed",hero_image_url:"",community_image_url:"",stories_image_url:""});
+function Home(){const [posts,setPosts]=useState([]),[issues,setIssues]=useState([]),[msg,setMsg]=useState(""),[expandedIssues,setExpandedIssues]=useState([]),[issueSort,setIssueSort]=useState("most"),[storySort,setStorySort]=useState("relevant"),[storySupport,setStorySupport]=useState(null),[storySupportBusy,setStorySupportBusy]=useState(false),[showAllStories,setShowAllStories]=useState(false);const [issue,setIssue]=useState({title:"",region:"",category:"Human rights",description:""});const [issueSubmitting,setIssueSubmitting]=useState(false);const [email,setEmail]=useState("");const [region,setRegion]=useState("");const [emailOptIn,setEmailOptIn]=useState(false);const [heroSettings,setHeroSettings]=useState({hero_mode:"fixed",hero_image_url:"",community_image_url:"",stories_image_url:""});
 useEffect(()=>{
   let alive=true;
   api("/api/posts").then(async data=>{
@@ -292,31 +304,27 @@ async function submitIssue(e){e.preventDefault();if(issue.title.trim().length<5|
 async function vote(id){try{await api(`/api/issues/${id}/vote`,{method:"POST"});setMsg("Your vote has been recorded.");setIssues(await api("/api/issues"));}catch(e){setMsg(e.message)}}
 async function join(e){e.preventDefault();try{const d=await api("/api/community/join",{method:"POST",body:JSON.stringify({email,region,email_opt_in:emailOptIn})});setMsg(d.message);setEmail("");setEmailOptIn(false);}catch(e){setMsg(e.message)}}
 return <><Header/><main>
-<section className="hero editorial-hero">
-  <div className="editorial-kicker"><span className="live-dot"/> INDEPENDENT STORIES · GLOBAL PERSPECTIVES <span className="editorial-date">VOICE WITH HOPE / NEWSROOM</span></div>
-  <div className="editorial-layout">
-    <div className="editorial-copy">
-      <p className="eyebrow">A PLATFORM FOR THE RIGHT TO BE HEARD</p>
-      <h1>DEFENDING<br/><em>THE RIGHT</em><br/>TO BE HEARD.</h1>
-      <p className="hero-sub">News, human stories and voices from communities across the world. Independent perspectives, thoughtful reporting and peaceful civic action.</p>
-      <div className="hero-actions"><a className="btn light" href="#global-pulse">Explore the newsroom <ArrowUpRight size={17}/></a><a className="text-link" href="#issues">Submit a story <span>↘</span></a></div>
+<section className="newsroom" id="home">
+  <div className="breaking-ticker"><strong>BREAKING</strong><span>{posts[0]?.title||"Independent stories, global perspectives and the issues shaping our shared future."}</span><small>VOICE WITH HOPE / NEWSROOM</small></div>
+  <div className="newsroom-grid">
+    <div className="newsroom-main">
+      <div className="lead-story-grid">
+        <article className="lead-story-copy"><div className="news-category">EUROPE / HUMANITY</div><h1>Different voices.<br/><em>One shared</em><br/>future.</h1><p>Independent coverage, human stories and perspectives from communities across Europe and around the world.</p><div className="lead-meta"><span>VOICE WITH HOPE DESK</span><span>INDEPENDENT COVERAGE</span></div><a className="news-read-link" href="#global-pulse">Explore the newsroom <ArrowUpRight size={15}/></a></article>
+        <div className="lead-story-image"><img key={heroImage} src={heroImage} alt="Featured community and global solidarity image" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=peopleUnity;}}/><span>FEATURED / EDITOR'S PICK</span><strong>One world. Many perspectives.</strong></div>
+        <div className="lead-side-stories">{posts.slice(0,3).map((post,i)=><article key={post.id} className="lead-side-item">{post.image_url?<img src={post.image_url} alt="" loading="lazy"/>:<div className="side-image-placeholder">0{i+1}</div>}<div><small>{post.category||"COMMUNITY"}</small><h3>{post.title}</h3><p>{post.summary||"A story from the Voice With Hope community."}</p></div></article>)}{!posts.length&&<div className="lead-side-empty"><b>THE NEWSROOM</b><p>Community stories and updates will appear here as they are published.</p><a href="#stories">Explore stories ↗</a></div>}</div>
+      </div>
+      <div className="latest-heading"><h2><i/> Latest stories</h2><a href="#stories">All stories ↗</a></div>
+      <div className="newsroom-story-row">{[...posts].sort((a,b)=>Date.parse(b.created_at||b.published_at||b.updated_at||0)-Date.parse(a.created_at||a.published_at||a.updated_at||0)).slice(0,5).map((post,i)=><article className="newsroom-story-card" key={post.id}>{postCoverImage(post)?<img src={resolvePostImage(postCoverImage(post))} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>:<div className="newsroom-story-placeholder">VOICE WITH HOPE</div>}<small>{post.category||"COMMUNITY"}</small><h3>{post.title}</h3><p>{post.summary||"Read the latest community perspective."}</p><a href="#stories">Read story ↗</a></article>)}{!posts.length&&<p className="newsroom-no-stories">New community stories will appear here when published.</p>}</div>
     </div>
-    <div className="editorial-feature">
-      <img key={heroImage} src={heroImage} alt="Featured editorial photograph" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src=peopleUnity;}}/>
-      <div className="editorial-image-shade"/>
-      <div className="editorial-image-top"><span>FEATURED IMAGE</span><span>EDITOR'S PICK</span></div>
-      <div className="editorial-image-caption"><span>GLOBAL / HUMANITY</span><strong>One world. Many perspectives.</strong><small>Image selected by Voice With Hope</small></div>
-      
-    </div>
+    <aside className="newsroom-sidebar"><div className="sidebar-broadcast"><div className="sidebar-section-title"><span className="live-dot"/> LIVE BROADCAST</div><BroadcastStrip/><a href="#broadcast" className="sidebar-more">View broadcasts ↗</a></div><div className="sidebar-pulse"><div className="sidebar-section-title">GLOBAL PULSE</div><p>Current headlines on international affairs, human rights and social issues.</p><a href="#global-pulse">Explore Global Pulse ↗</a></div><div className="sidebar-community"><div className="sidebar-section-title">COMMUNITY PULSE</div><SocialPulseStrip/></div><div className="sidebar-note"><b>VOICE WITH HOPE</b><p>Independent coverage. People, movements and justice.</p></div></aside>
   </div>
-  <div className="editorial-bottom"><span>NEWS · HUMAN RIGHTS · CULTURE · COMMUNITY</span><a href="#global-pulse">SCROLL TO THE LATEST ↓</a><span>ONE WORLD. MANY VOICES.</span></div>
+  <div className="newsroom-footerline"><span>WORLD · EUROPE · HUMAN RIGHTS · CULTURE · COMMUNITY</span><a href="#global-pulse">SCROLL TO THE LATEST ↓</a></div>
 </section>
-<BroadcastStrip/>
-<section className="manifesto" id="mission"><div className="section-tag">01 / OUR PURPOSE</div><SocialPulseStrip/><div className="manifesto-grid"><h2>Different stories.<br/><span>One shared humanity.</span></h2><div><p>Voice With Hope is an independent community platform built to amplify social issues, encourage informed conversations and connect people across borders.</p><p>We believe meaningful change begins with listening, reliable information and peaceful collective action.</p><a className="under-link" href="#community">Be part of the movement <ArrowUpRight size={16}/></a></div></div><div className="values"><div><b>01</b><strong>Human dignity</strong><span>Every person deserves respect.</span></div><div><b>02</b><strong>Shared awareness</strong><span>Information creates understanding.</span></div><div><b>03</b><strong>Peaceful action</strong><span>Progress through constructive voices.</span></div></div></section>
+<section className="manifesto" id="mission"><div className="section-tag">01 / OUR PURPOSE</div><div className="manifesto-grid"><h2>Different stories.<br/><span>One shared humanity.</span></h2><div><p>Voice With Hope is an independent community platform built to amplify social issues, encourage informed conversations and connect people across borders.</p><p>We believe meaningful change begins with listening, reliable information and peaceful collective action.</p><a className="under-link" href="#community">Be part of the movement <ArrowUpRight size={16}/></a></div></div><div className="values"><div><b>01</b><strong>Human dignity</strong><span>Every person deserves respect.</span></div><div><b>02</b><strong>Shared awareness</strong><span>Information creates understanding.</span></div><div><b>03</b><strong>Peaceful action</strong><span>Progress through constructive voices.</span></div></div></section>
 <SponsoredAds placement="home"/><LivePulse/><SponsoredAds placement="news"/><BroadcastSection/>
-<section className="issues-section" id="issues"><div className="section-head"><div><div className="section-tag">02 / THE WORLD RIGHT NOW</div><h2>Issues that <em>matter.</em></h2></div><p>Explore community-submitted topics and issues reviewed by our team. Votes show community interest, not a scientific poll.</p></div><HomeSortControls value={issueSort} onChange={setIssueSort} label="Sort issues"/><div className="issue-grid">{sortHomeItems(issues,issueSort).map((x,i)=>{const expanded=expandedIssues.includes(x.id);return <article className={`issue-card${expanded?" mobile-expanded":""}`} key={x.id}><div className="issue-top"><span>ISSUE / {String(i+1).padStart(2,"0")}</span><span>{x.region}</span></div><h3>{x.title}</h3><p className="issue-description">{x.description}</p><div className="issue-foot"><span className="issue-category">{x.category}</span><div className="issue-actions"><button type="button" className="issue-read-toggle" aria-expanded={expanded} onClick={()=>setExpandedIssues(current=>expanded?current.filter(id=>id!==x.id):[...current,x.id])}>{expanded?"Show less ↑":"Read more ↓"}</button><button type="button" className="issue-support-button" onClick={()=>vote(x.id)}><Vote size={15}/> Support <b>{x.votes}</b></button></div></div></article>})}</div>
+<section className="issues-section" id="issues"><div className="section-head"><div><div className="section-tag">02 / THE WORLD RIGHT NOW</div><h2>Issues that <em>matter.</em></h2></div><p>Explore community-submitted topics and issues reviewed by our team. Votes show community interest, not a scientific poll.</p></div><HomeSortControls value={issueSort} onChange={setIssueSort} label="Sort issues"/><div className="issue-grid">{sortHomeItems(issues,issueSort).slice(0,30).map((x,i)=>{const expanded=expandedIssues.includes(x.id);return <article className={`issue-card${expanded?" mobile-expanded":""}`} key={x.id}><div className="issue-top"><span>ISSUE / {String(i+1).padStart(2,"0")}</span><span>{x.region}</span></div><h3>{x.title}</h3><p className="issue-description">{x.description}</p><div className="issue-foot"><span className="issue-category">{x.category}</span><div className="issue-actions"><button type="button" className="issue-read-toggle" aria-expanded={expanded} onClick={()=>setExpandedIssues(current=>expanded?current.filter(id=>id!==x.id):[...current,x.id])}>{expanded?"Show less ↑":"Read more ↓"}</button><button type="button" className="issue-support-button" onClick={()=>vote(x.id)}><Vote size={15}/> Support <b>{x.votes}</b></button></div></div></article>})}</div>
 <div className="submit-panel"><div><div className="section-tag">YOUR VOICE COUNTS</div><h3>Have an issue<br/>the world should hear?</h3><p>Submit a social issue for review. Approved submissions can appear in the global issues section.</p></div><form onSubmit={submitIssue}><input required minLength="5" maxLength="140" placeholder="Issue title" value={issue.title} onChange={e=>setIssue({...issue,title:e.target.value})}/><div className="form-row"><input required minLength="2" maxLength="80" placeholder="Country / region" value={issue.region} onChange={e=>setIssue({...issue,region:e.target.value})}/><select value={issue.category} onChange={e=>setIssue({...issue,category:e.target.value})}><option>Human rights</option><option>Education</option><option>Environment</option><option>Equality</option><option>Digital rights</option><option>Other</option></select></div><textarea required minLength="20" placeholder="Explain the issue and why it matters..." value={issue.description} onChange={e=>setIssue({...issue,description:e.target.value})}/><button type="submit" className="btn light" disabled={issueSubmitting}>{issueSubmitting?"Submitting…":"Submit for review"} <ArrowUpRight size={16}/></button></form></div>{msg&&<p className="notice" role="status">{msg}</p>}</section>
-<SponsoredAds placement="stories"/><section className="stories" id="stories"><div className="section-tag">03 / FROM THE COMMUNITY</div><div className="flags-banner"><img src={heroSettings.stories_image_url||worldFlags} alt="Flags representing people and communities from around the world"/><div><span>ONE PLANET. MANY FLAGS.</span><strong>United by humanity.</strong></div></div><div className="section-head"><h2>Words can <em>move worlds.</em></h2><span className="muted">LATEST UPDATES</span></div><HomeSortControls value={storySort} onChange={setStorySort} label="Sort stories"/><div className="story-grid">{sortHomeItems(posts,storySort).map(p=><article className="story" key={p.id}>{p.image_url&&<img src={p.image_url} alt=""/>}{(()=>{let imgs=[];try{imgs=JSON.parse(p.images_json||"[]")}catch{}return imgs.map((src,i)=><img key={i} src={src.startsWith("http")?src:API+src} alt="" loading="lazy"/>);})()}<span>{p.category||"Community"}</span><h3>{p.title}</h3><p className="story-summary">{p.summary}</p><details><summary>Read more <ArrowUpRight size={15}/></summary><p>{p.body}</p></details><button type="button" className="story-support" onClick={()=>openStorySupport(p)} disabled={storySupportBusy}>Support details <ArrowUpRight size={14}/></button><button type="button" className="story-support story-support-action" onClick={()=>supportStory(p)} disabled={storySupportBusy}>Support this story</button></article>)}{!posts.length&&<p className="muted">Community stories and updates will appear here.</p>}</div></section>
+<SponsoredAds placement="stories"/><section className="stories" id="stories"><div className="section-tag">03 / FROM THE COMMUNITY</div><div className="flags-banner"><img src={heroSettings.stories_image_url||worldFlags} alt="Flags representing people and communities from around the world"/><div><span>ONE PLANET. MANY FLAGS.</span><strong>United by humanity.</strong></div></div><div className="section-head"><h2>Words can <em>move worlds.</em></h2><span className="muted">LATEST UPDATES</span></div><HomeSortControls value={storySort} onChange={setStorySort} label="Sort stories"/><div className="story-grid">{(showAllStories?sortHomeItems(posts,storySort):sortHomeItems(posts,storySort).slice(0,17)).map(p=><article className="story" key={p.id}>{p.image_url&&<img src={resolvePostImage(p.image_url)} alt=""/>}{(()=>{let imgs=[];try{imgs=JSON.parse(p.images_json||"[]")}catch{}return imgs.map((src,i)=><img key={i} src={resolvePostImage(src)} alt="" loading="lazy"/>);})()}<span>{p.category||"Community"}</span><h3>{p.title}</h3><p className="story-summary">{p.summary}</p><details><summary>Read more <ArrowUpRight size={15}/></summary><p>{p.body}</p></details><button type="button" className="story-support" onClick={()=>openStorySupport(p)} disabled={storySupportBusy}>Support details <ArrowUpRight size={14}/></button><button type="button" className="story-support story-support-action" onClick={()=>supportStory(p)} disabled={storySupportBusy}>Support this story</button></article>)}{!posts.length&&<p className="muted">Community stories and updates will appear here.</p>}</div>{posts.length>17&&<button type="button" className="show-more-stories" onClick={()=>setShowAllStories(v=>!v)}>{showAllStories?"Show fewer ↑":"Show more stories ↓"}</button>}</section>
 {storySupport&&<div className="story-support-overlay" role="presentation" onClick={e=>{if(e.target===e.currentTarget)setStorySupport(null);}}><section className="story-support-dialog" role="dialog" aria-modal="true" aria-label="Story support details"><button type="button" className="story-support-close" onClick={()=>setStorySupport(null)} aria-label="Close">×</button><div className="section-tag">COMMUNITY SUPPORT</div><h2>{storySupport.title}</h2><p><strong>{storySupport.support_count}</strong> support records for this story.</p><h3>Supporters</h3>{storySupport.supporters?.length?<ul>{storySupport.supporters.map((x,i)=><li key={`${x.label}-${i}`}>{x.label}</li>)}</ul>:<p>No support recorded yet. You can be the first.</p>}<small>Supporters are shown anonymously. The website does not collect or display names, emails, or IP addresses.</small><button type="button" className="btn light" onClick={()=>setStorySupport(null)}>Close</button></section></div>}
 <section className="community" id="community"><div className="community-art community-people"><img src={communityImage} alt="People joining hands across cultures"/><span>CONNECTED BY HOPE</span></div><div><div className="section-tag">04 / JOIN THE GLOBAL COMMUNITY</div><h2>Stay aware.<br/><em>Stay connected.</em></h2><p>Receive occasional updates about new stories, community initiatives and issues that deserve attention.</p><form className="join-form" onSubmit={join}><input type="email" required placeholder="Your email address" value={email} onChange={e=>setEmail(e.target.value)}/><input placeholder="Country / region (optional)" value={region} onChange={e=>setRegion(e.target.value)}/><label style={{display:"flex",gap:9,alignItems:"flex-start",fontSize:12,lineHeight:1.5}}><input type="checkbox" required checked={emailOptIn} onChange={e=>setEmailOptIn(e.target.checked)}/> I agree to receive email updates from Voice With Hope. I can unsubscribe at any time.</label><button className="btn light">Join the community <ArrowUpRight size={16}/></button></form><small>By joining, you agree to receive community updates. Your email is used only for opted-in community updates. Every update email includes an unsubscribe link.</small></div></section>
 </main>
@@ -432,7 +440,7 @@ function Admin(){
   const [announcement,setAnnouncement]=useState("");const [ads,setAds]=useState([]);const [socialSettings,setSocialSettings]=useState({enabled:true,bluesky_enabled:true,mastodon_enabled:true});const [hopeAISettings,setHopeAISettings]=useState({enabled:false,configured:false});
 
   const isSuper=me?.role==="super_admin";
-  const canAccess=feature=>isSuper||(me?.permissions||[]).includes(feature);
+  const canAccess=feature=>isSuper||normalizePermissions(me?.permissions).includes(feature);
   const panelStyle={background:"#fff",border:"1px solid #e8e8ec",borderRadius:14,padding:18,marginBottom:16};
   const buttonStyle={border:0,borderRadius:9,padding:"10px 14px",cursor:"pointer",fontWeight:700,margin:"4px"};
   const mutedStyle={color:"#777",fontSize:13};
@@ -440,7 +448,7 @@ function Admin(){
   async function load(t){
     try{
       const m=await api("/api/admin/me",{token:t});setMe(m);
-      const allowed=f=>m.role==="super_admin"||(m.permissions||[]).includes(f);
+      const allowed=f=>m.role==="super_admin"||normalizePermissions(m.permissions).includes(f);
       const tasks=[];
       if(allowed("overview"))tasks.push(["overview",api("/api/admin/overview",{token:t})]);
       if(allowed("posts"))tasks.push(["posts",api("/api/admin/posts",{token:t})]);
@@ -465,7 +473,7 @@ function Admin(){
   useEffect(()=>{
     if(!token||!me?.profile_image_url){setAvatarSrc("");return;}
     let active=true,objectUrl="";
-    fetch(API+me.profile_image_url+(me.profile_image_url.includes("?")?"&":"?")+"_="+Date.now(),{headers:{Authorization:"Bearer "+token},cache:"no-store"})
+    fetch(API+me.profile_image_url,{headers:{Authorization:"Bearer "+token}})
       .then(response=>{if(!response.ok)throw new Error("Could not load profile picture");return response.blob();})
       .then(blob=>{if(active){objectUrl=URL.createObjectURL(blob);setAvatarSrc(objectUrl);}})
       .catch(()=>{if(active)setAvatarSrc("");});
@@ -480,19 +488,9 @@ function Admin(){
           api("/api/admin/login-history?limit=200",{token})
         ]);
         setAdmins(rows);setLoginHistory(history);
-        setPermissionDrafts(prev=>Object.fromEntries(rows.map(a=>{
-          let saved=a.permissions;
-          if(typeof saved==="string"){try{saved=JSON.parse(saved)}catch{saved=[]}}
-          const normalized=Array.isArray(saved)?[...new Set(saved.filter(x=>typeof x==="string"))]:[];
-          // Preserve the in-progress draft for rows already being edited; otherwise use D1.
-          return [a.id,Array.isArray(prev[a.id])?prev[a.id]:normalized];
-        })));
+        setPermissionDrafts(Object.fromEntries(rows.map(a=>[a.id,normalizePermissions(a.permissions)])));
       }
-      if(t==="backups"&&isSuper){
-        // D1 snapshots/restore are managed in Cloudflare, not as local Worker files.
-        setBackups([]);
-        setHealth(await api("/api/admin/health",{token}));
-      }
+      if(t==="backups"&&isSuper)setBackups(await api("/api/admin/backups",{token}));
       if(t==="audit"&&isSuper){
         const [logs,events]=await Promise.all([
           api("/api/admin/audit",{token}),
@@ -511,7 +509,7 @@ function Admin(){
   async function login(e){
     e.preventDefault();
     try{const d=await api("/api/admin/login",{method:"POST",body:JSON.stringify({username:user,password:pass})});
-      sessionStorage.setItem("vwh_token",d.access_token);setToken(d.access_token);setMe(d.admin);setPass("");
+      sessionStorage.setItem("vwh_token",d.access_token);setToken(d.access_token);setMe({...d.admin,permissions:normalizePermissions(d.admin?.permissions)});setPass("");
     }catch(e){setError(e.message);}
   }
   async function uploadAvatar(e){
@@ -525,7 +523,6 @@ function Admin(){
       setError("");setNotice("");
       const result=await api("/api/admin/me/avatar",{method:"POST",token,body:data});
       setMe(current=>({...current,profile_image_url:result.profile_image_url}));
-      setAvatarSrc("");
       setNotice("Profile picture updated.");
     }catch(err){setError(err.message);}
   }
@@ -803,7 +800,12 @@ function Admin(){
             <div className="admin-login-meta"><span>{[x.city,x.country].filter(v=>v&&v!=="Unknown").join(", ")||"Location unknown"}</span><small>{x.device} · {x.browser}</small></div>
           </div>):<p style={mutedStyle}>No administrator login events have been recorded yet. New logins will appear here.</p>}
         </div>
-
+<div style={panelStyle}>
+  <h2>Database protection</h2>
+  <p style={mutedStyle}>This site uses Cloudflare D1. Local SQLite backup files and one-click restore are not supported by this Worker, so these controls are intentionally disabled rather than showing fake backup records.</p>
+  <p style={mutedStyle}>Before applying migrations or making production changes, use the D1 database's Cloudflare-managed Time Travel / backup features in the Cloudflare dashboard. Verify a restore point is available before proceeding.</p>
+  <p style={mutedStyle}>The application will never automatically overwrite or reset the production database.</p>
+</div>
         <div style={panelStyle}>
           <div className="activity-log-heading">
             <div><h2>Recent administrator activity</h2><p style={mutedStyle}>Activity records can be permanently cleared by the Super Admin.</p></div>
@@ -817,25 +819,12 @@ function Admin(){
           {securityEvents.length?securityEvents.map(x=><div className="admin-item" key={x.id}><div><b>{x.event}</b><small>{x.username} · {x.details} · {new Date(x.created_at).toLocaleString()}</small></div></div>):<p style={mutedStyle}>No protected security events recorded.</p>}
         </div>
       </>}
-      {tab==="backups"&&isSuper&&<>
-        <div style={panelStyle}>
-          <div className="section-tag">CLOUDFLARE D1</div>
-          <h2>Database protection</h2>
-          <p>Voice With Hope uses Cloudflare D1 for production data. This Worker cannot create local SQLite backup files or safely restore D1 snapshots through the application API.</p>
-          <div className="admin-item"><div><b>Worker API</b><small>{health?.api||"Not checked"}</small></div></div>
-          <div className="admin-item"><div><b>D1 connection</b><small>{health?.database||"Not checked"} · {health?.database_integrity||"—"}</small></div></div>
-          <div className="admin-item"><div><b>Core records</b><small>{health?.counts?Object.entries(health.counts).map(([k,v])=>`${k}: ${v}`).join(" · "):"Health check not available"}</small></div></div>
-          <p style={mutedStyle}>For backups and point-in-time recovery, open Cloudflare Dashboard → Storage & databases → D1 → voice-with-hope-db. Check the available Time Travel/recovery options before any production migration.</p>
-          <p style={mutedStyle}>No reset, overwrite, or destructive restore action is exposed here. This protects the existing production records.</p>
-          <button type="button" onClick={()=>refreshTab("backups")}>Refresh database status</button>
-        </div>
-      </>}
       {tab==="security"&&isSuper&&<>
         <div style={panelStyle}>
           <h2>Security status</h2>
           <div style={{...panelStyle,marginTop:14,marginBottom:14,background:"#f8f9fc"}}>
             <h3 style={{margin:"0 0 8px"}}>Hope AI chatbot</h3>
-            <p style={mutedStyle}>Published stories + approved issues · {hopeAISettings.knowledge_base_questions??0} knowledge entries · {hopeAISettings.mode||"grounded retrieval"}</p>
+            <p style={mutedStyle}>Offline knowledge base · {hopeAISettings.knowledge_base_questions??0} prepared questions</p>
             <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
               <b>Chatbot status: {hopeAISettings.enabled?"ON":"OFF"}</b>
               <button type="button" style={{...buttonStyle,background:hopeAISettings.enabled?"#b42332":"#176b3a",color:"#fff"}} onClick={()=>updateHopeAI(!hopeAISettings.enabled)}>{hopeAISettings.enabled?"Turn Hope AI OFF":"Turn Hope AI ON"}</button>

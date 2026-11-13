@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from "react";
 // In local Vite development, send API requests directly to the FastAPI server.
  // For deployment, set VITE_API_URL to the deployed backend origin.
-const API=(import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8000" : "")).replace(/\/+$/,"");
+// Production defaults to the Cloudflare Worker. VITE_API_URL can override this at build time.
+const API=(import.meta.env.VITE_API_URL || (import.meta.env.DEV ? "http://127.0.0.1:8000" : "https://voicewithhope.withsohil.workers.dev")).replace(/\/+$/,"");
 function toLocalDateTimeInput(value) {
   if(!value) return "";
   const d=new Date(value);
@@ -97,9 +98,7 @@ function CameraViewer({item}) {
       ws.onmessage=async ev=>{
         const msg=JSON.parse(ev.data||"{}");
         try{
-          if(msg.type==="broadcaster_ready"){
-            if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"viewer_ready"}));
-          } else if(msg.type==="offer"){
+          if(msg.type==="offer"){
             await pc.setRemoteDescription(msg.data);
             const answer=await pc.createAnswer(); await pc.setLocalDescription(answer);
             ws.send(JSON.stringify({type:"answer",data:pc.localDescription}));
@@ -124,7 +123,6 @@ function CameraBroadcaster({item,token}) {
   const [state,setState]=useState("Camera not connected");
   const [busy,setBusy]=useState(false);
   async function startCamera(){
-    if(busy||wsRef.current?.readyState===WebSocket.OPEN)return;
     setBusy(true);
     try{
       const stream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
@@ -285,7 +283,7 @@ export function BroadcastAdmin({token}){
    {form.mode==="external"&&<select value={form.provider} onChange={e=>setForm({...form,provider:e.target.value})}><option value="youtube">YouTube Live</option><option value="x">X (Twitter) Live / official embed</option><option value="twitch">Twitch</option><option value="facebook">Facebook Live</option><option value="vimeo">Vimeo</option><option value="news">News website live player</option><option value="custom">Other official embeddable player</option></select>}
    {form.mode === "external" && <input required placeholder="Official HTTPS embed/player URL (iframe src)" value={form.embed_url} onChange={(e) => setForm({ ...form, embed_url: e.target.value })} />}
    {form.mode === "external" && <small style={{ color: "#555" }}>Use the provider's official Embed / Share player URL. The source website must permit embedding.</small>}
-   {form.mode==="direct"&&<label>Upload recorded video (MP4, WebM, OGG or MOV; max 50 MB) <input type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append("file",file);try{const response=await fetch(API+"/api/admin/broadcasts/upload-video",{method:"POST",headers:{Authorization:"Bearer "+token},body:data});const result=await response.json();if(!response.ok)throw new Error(result.detail||"Upload failed");setForm(f=>({...f,playback_url:result.url}));setMessage("Video uploaded. Save this broadcast to use it.");}catch(err){setMessage(err.message);}}}/><small>Uploaded file will be stored in the configured Cloudflare R2 bucket. Maximum size: 50 MB.</small></label>}
+   {form.mode==="direct"&&<label>Upload recorded video (MP4, WebM, OGG or MOV; max 300 MB) <input type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;const data=new FormData();data.append("file",file);try{const response=await fetch(API+"/api/admin/broadcasts/upload-video",{method:"POST",headers:{Authorization:"Bearer "+token},body:data});const result=await response.json();if(!response.ok)throw new Error(result.detail||"Upload failed");setForm(f=>({...f,playback_url:result.url}));setMessage("Video uploaded. Save this broadcast to use it.");}catch(err){setMessage(err.message);}}}/><small>Uploaded file will be stored on the backend host. Large files need persistent storage and sufficient hosting limits.</small></label>}
    {form.mode==="direct"&&<input placeholder="Or enter an HTTPS video playback URL" value={form.playback_url||""} onChange={e=>setForm({...form,playback_url:e.target.value})}/>}
    <input placeholder="Thumbnail image URL (optional)" value={form.thumbnail_url} onChange={e=>setForm({...form,thumbnail_url:e.target.value})}/>
    <label>Start date & time (optional) <input type="datetime-local" value={toLocalDateTimeInput(form.scheduled_at)} onChange={e=>setForm({...form,scheduled_at:localInputToISO(e.target.value)})}/></label>
