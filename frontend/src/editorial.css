@@ -70,42 +70,6 @@ body[data-vwh-mode="dark"] .donate-page,body[data-vwh-mode="dark"] .donate-hero,
 .editorial-home #stories .section-head,
 .editorial-home #mission .manifesto-grid{margin-left:0!important}
 
-/* Desktop issue and community story carousels. */
-@media(min-width:801px){
-  #issues .issue-grid,
-  #stories .story-grid{
-    display:flex!important;
-    align-items:stretch;
-    gap:16px!important;
-    overflow-x:auto!important;
-    overflow-y:hidden!important;
-    overscroll-behavior-x:contain;
-    scroll-snap-type:x mandatory;
-    scrollbar-color:#9b9b96 #eeefec;
-    scrollbar-width:thin;
-    border:0!important;
-    padding:0 0 12px!important;
-  }
-  #issues .issue-grid>.issue-card,
-  #stories .story-grid>.story{
-    display:flex!important;
-    flex:0 0 clamp(280px,30vw,360px);
-    min-width:0;
-    min-height:320px;
-    scroll-snap-align:start;
-    border:1px solid #deded9!important;
-    padding:18px!important;
-  }
-  #issues .issue-grid>.issue-card:nth-child(n){display:flex!important}
-  #issues .issue-grid>.issue-card:nth-child(n),
-  #stories .story-grid>.story:nth-child(n){border-right:1px solid #deded9!important}
-  #issues .issue-grid>.issue-card{justify-content:flex-start}
-  #issues .issue-grid>.issue-card .issue-foot{margin-top:auto}
-  #stories .story-grid>.story{min-height:480px}
-  #stories .story-grid>.story>img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
-  #stories .story-grid>.story .story-support{width:100%}
-}
-
 /* Broadcast surfaces follow the light publication theme while the player stays intact. */
 #broadcast{
   background:#fff!important;
@@ -137,40 +101,6 @@ body[data-vwh-mode="dark"] .editorial-footer .brand span i{color:#fff!important}
   #community .community-art.community-people{height:clamp(360px,38vw,520px)!important}
 }
 
-@media(max-width:800px){
-  .editorial-home .latest-journalism{max-width:none!important;margin-left:0!important;margin-right:0!important}
-.editorial-home .latest-journalism,
-  .editorial-home #global-pulse,
-  .editorial-home #issues,
-  .editorial-home #broadcast,
-  .editorial-home #community-pulse,
-  .editorial-home #stories,
-  .editorial-home #mission{padding-left:16px!important;padding-right:16px!important}
-  #issues .issue-grid,
-  #stories .story-grid{
-    display:grid!important;
-    grid-template-columns:minmax(0,1fr)!important;
-    gap:0!important;
-    overflow:visible!important;
-    padding:0!important;
-    scroll-snap-type:none!important;
-  }
-  #issues .issue-grid>.issue-card,
-  #stories .story-grid>.story{
-    display:flex!important;
-    width:auto!important;
-    min-width:0!important;
-    min-height:0!important;
-    scroll-snap-align:none!important;
-    border:0!important;
-    border-bottom:1px solid #deded9!important;
-    padding:16px 0!important;
-  }
-}
-
-@media(prefers-reduced-motion:no-preference){
-  #issues .issue-grid,#stories .story-grid{-webkit-overflow-scrolling:touch}
-}
 /* Keep narrow issue headings on the same left edge as their section labels. */
 .editorial-home #community-pulse{max-width:none!important;margin-left:0!important;margin-right:0!important}
 @media(max-width:800px){.editorial-home #issues .section-head{align-items:flex-start!important}}
@@ -711,3 +641,117 @@ body[data-vwh-mode="dark"] #community .join-form button.btn.light{
   border-color:#c9162b!important;
   color:#fff!important;
 }
+
+
+/* Responsive issue and story cards */
+#issues .issue-grid,
+#stories .story-grid{
+  display:grid!important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))!important;
+  align-items:stretch;
+  gap:16px!important;
+  overflow:visible!important;
+  padding:0!important;
+  border:0!important;
+}
+#issues .issue-grid>.issue-card,
+#stories .story-grid>.story{
+  display:flex!important;
+  flex:initial!important;
+  flex-direction:column;
+  min-width:0!important;
+  min-height:0!important;
+  height:100%;
+  padding:18px!important;
+  border:1px solid var(--rule)!important;
+  border-radius:0!important;
+  background:var(--wash)!important;
+  color:var(--ink)!important;
+  box-shadow:none!important;
+  overflow-wrap:anywhere;
+}
+#issues .issue-card h3,
+#stories .story h3,
+#issues .issue-card p,
+#stories .story p{min-width:0;overflow-wrap:anywhere;word-break:normal}
+#issues .issue-card .issue-description{display:block;overflow:visible}
+#issues .issue-card .issue-foot{margin-top:auto;align-items:flex-start}
+#issues .issue-card .issue-actions{min-width:0;justify-content:flex-end}
+#issues .issue-actions button,
+#stories .story-support{
+  min-width:0;
+  min-height:44px;
+  border:1px solid var(--rule)!important;
+  background:var(--theme-bg,var(--paper))!important;
+  color:var(--ink)!important;
+  overflow-wrap:anywhere;
+}
+#issues .issue-actions button:hover,
+#stories .story-support:hover{border-color:var(--ink)!important}
+#stories .story{gap:9px!important}
+#stories .story>img{width:100%!important;height:auto!important;aspect-ratio:4/3;object-fit:cover}
+#stories .story h3{margin:0!important}
+#stories .story .story-summary{display:-webkit-box;min-height:0!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#stories .story details{margin-top:auto;overflow-wrap:anywhere}
+#stories .story-support{width:100%}
+#stories .story-support-action{border-color:#c9162b!important;background:#c9162b!important;color:#fff!important}
+#stories .show-more-stories{background:#c9162b!important;color:#fff!important;border-color:#c9162b!important}
+
+#community .join-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:12px!important;width:100%;margin:16px 0!important}
+#community .join-form>label{display:grid;grid-column:1!important;gap:6px;min-width:0;font-size:12px!important}
+#community .join-form input:not([type="checkbox"]){
+  width:100%!important;min-width:0;min-height:44px!important;padding:10px 12px!important;
+  appearance:none;background-color:var(--theme-bg,var(--paper))!important;background-image:none!important;
+  border:1px solid var(--rule)!important;border-radius:0!important;color:var(--ink)!important;
+  font:14px var(--sans)!important;box-shadow:none;
+}
+#community .join-form input[type="checkbox"]{width:18px;min-width:18px;min-height:18px;margin:1px 0 0;accent-color:#c9162b}
+#community .join-form .consent-label{display:flex!important;align-items:flex-start!important;gap:9px!important;text-align:left!important}
+#community .join-form .consent-label span{flex:1;min-width:0;text-align:left}
+#community .join-form button.btn{width:100%;min-height:44px}
+#community .join-form input:-webkit-autofill,
+#community .join-form input:-webkit-autofill:hover,
+#community .join-form input:-webkit-autofill:focus{
+  -webkit-text-fill-color:var(--ink);
+  -webkit-box-shadow:0 0 0 1000px var(--theme-bg,var(--paper)) inset;
+  box-shadow:0 0 0 1000px var(--theme-bg,var(--paper)) inset;
+  transition:background-color 9999s ease-out 0s;
+}
+@media(min-width:801px) and (max-width:1100px){
+  #issues .issue-grid,#stories .story-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:800px){
+  #issues .issue-grid,#stories .story-grid{
+    display:flex!important;flex-direction:row!important;align-items:stretch;gap:12px!important;
+    overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;
+    scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
+    padding:0 0 12px!important;
+  }
+  #issues .issue-grid>.issue-card,#stories .story-grid>.story{
+    flex:0 0 min(86%,360px)!important;width:auto!important;height:auto;
+    scroll-snap-align:start;
+  }
+}
+@media(max-width:520px){
+  #issues .section-head{align-items:flex-start!important}
+  #issues .issue-card .issue-foot{display:grid;grid-template-columns:1fr;gap:9px}
+  #issues .issue-card .issue-actions{display:grid;grid-template-columns:1fr 1fr;justify-content:stretch}
+  #issues .issue-actions button{padding:8px!important}
+}
+body[data-vwh-mode="dark"] #issues .issue-card,
+body[data-vwh-mode="dark"] #stories .story{background:#111!important;color:#f2f2f2!important}
+body[data-vwh-mode="dark"] #issues .issue-card .issue-top,
+body[data-vwh-mode="dark"] #issues .issue-category,
+body[data-vwh-mode="dark"] #stories .story-date{color:#b5bfcc!important}
+body[data-vwh-mode="dark"] #issues .issue-card h3,
+body[data-vwh-mode="dark"] #issues .issue-card p,
+body[data-vwh-mode="dark"] #stories .story h3,
+body[data-vwh-mode="dark"] #stories .story p,
+body[data-vwh-mode="dark"] #stories .story details{color:#edf0f5!important}
+body[data-vwh-mode="dark"] #issues .issue-actions button,
+body[data-vwh-mode="dark"] #stories .story-support:not(.story-support-action){background:#090909!important;color:#f2f2f2!important;border-color:#404040!important}
+body[data-vwh-mode="dark"] #community .join-form input:not([type="checkbox"]){background-color:#090909!important;color:#f2f2f2!important;border-color:#404040!important}
+body[data-vwh-mode="dark"] #community .join-form input:-webkit-autofill,
+body[data-vwh-mode="dark"] #community .join-form input:-webkit-autofill:hover,
+body[data-vwh-mode="dark"] #community .join-form input:-webkit-autofill:focus{-webkit-text-fill-color:#f2f2f2;box-shadow:0 0 0 1000px #090909 inset}
+
