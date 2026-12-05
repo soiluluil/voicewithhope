@@ -134,18 +134,17 @@ function Header(){
   }
   return <>
     <SponsoredAds placement="header"/>
-    <div className="newsroom-topline"><span>A global platform for people, rights and change.</span><div><Link to="/donate">Support / Donate</Link><a href="#community">Join community</a></div></div>
     <header className="nav newsroom-nav">
       <Link to="/" className="brand"><img src={logo} alt="Voice With Hope raised fist logo"/><span>VOICE <i>WITH</i> HOPE</span></Link>
       <div className="brand-motto">Independent coverage.<br/>People. Movements. Justice.</div>
       <button className="mobile" type="button" aria-label={open?"Close navigation menu":"Open navigation menu"} aria-expanded={open} aria-controls="primary-navigation" onClick={()=>setOpen(!open)}>{open?<X/>:<Menu/>}</button>
       <nav id="primary-navigation" className={open?"show":""}>
         <a href="/#home" onClick={()=>setOpen(false)}>Home</a><a href="/#global-pulse" onClick={()=>setOpen(false)}>News</a><a href="/#issues" onClick={()=>setOpen(false)}>Global issues</a><a href="/#community-pulse" onClick={()=>setOpen(false)}>Community</a><a href="/#stories" onClick={()=>setOpen(false)}>Stories</a><a href="/#broadcast" onClick={()=>setOpen(false)}>Live</a><Link to="/donate" onClick={()=>setOpen(false)}>Support / Donate</Link>
-        <button type="button" className="nav-mode-toggle" onClick={toggleMode} aria-label={dark?"Switch to light mode":"Switch to dark mode"} title={dark?"Switch to light mode":"Switch to dark mode"}>{dark?<Sun size={16}/>:<Moon size={16}/>}<span>{dark?"Light":"Dark"}</span></button>
+        <button type="button" className="nav-mode-toggle" onClick={toggleMode} aria-label={dark?"Switch to light mode":"Switch to dark mode"} title={dark?"Switch to light mode":"Switch to dark mode"}><span>{dark?"Light":"Dark"}</span></button>
         <Link to="/admin" className="nav-admin" onClick={()=>setOpen(false)}>Admin <ArrowUpRight size={15}/></Link>
       </nav>
     </header>
-    <div className="newsroom-categorybar"><a href="/#global-pulse">World</a><a href="/#global-pulse">Europe</a><a href="/#global-pulse">Politics</a><a href="/#issues">Human Rights</a><a href="/#global-pulse">Environment</a><a href="/#stories">Culture</a><a href="/#community-pulse">Community</a><a href="/#stories">Stories</a><a href="/#broadcast">Live {liveCount>0&&<b className="category-live-count">{liveCount}</b>}</a><a href="/#issues">Submit an issue ↗</a></div>
+    <div className="newsroom-categorybar"><a href="/#global-pulse">World</a><a href="/#issues">Human Rights</a><a href="/#stories">Culture</a><a href="/#community-pulse">Community</a><a href="/#stories">Stories</a><a href="/#broadcast">Live {liveCount>0&&<b className="category-live-count">{liveCount}</b>}</a><a href="/#issues">Submit an issue ↗</a></div>
   </>;
 }
 function Globe(){return <div className="globe-wrap" aria-hidden="true"><div className="globe"><div className="globe-lines"/><div className="globe-glow"/></div><span className="orbit orbit-a"/><span className="orbit orbit-b"/></div>}
@@ -299,7 +298,7 @@ return <><Header/><main className="editorial-home">
     </div>
     <aside className="newsroom-sidebar"><div className="sidebar-broadcast"><div className="sidebar-section-title"><span className="live-dot"/> BROADCAST</div><BroadcastStrip/><a href="#broadcast" className="sidebar-more">View broadcasts ↗</a></div><div className="sidebar-pulse"><div className="sidebar-section-title">GLOBAL PULSE</div><p>Current headlines on international affairs, human rights and social issues.</p><a href="#global-pulse">Explore Global Pulse ↗</a></div><div className="sidebar-note"><b>VOICE WITH HOPE</b><p>Independent coverage. People, movements and justice.</p></div></aside>
   </div>
-  <div className="newsroom-footerline"><span>WORLD · EUROPE · HUMAN RIGHTS · CULTURE · COMMUNITY</span><a href="#global-pulse">SCROLL TO THE LATEST ↓</a></div>
+  <div className="newsroom-footerline"><span>WORLD · HUMAN RIGHTS · CULTURE · COMMUNITY</span><a href="#global-pulse">SCROLL TO THE LATEST ↓</a></div>
 </section>
 <section className="editorial-section latest-journalism" id="latest-journalism"><div className="section-head"><div><div className="section-tag">01 / THE NEWSROOM</div><h2>Latest journalism</h2></div><a href="#stories" className="under-link">All stories <ArrowUpRight size={15}/></a></div><div className="newsroom-story-row">{[...posts].sort((a,b)=>Date.parse(b.created_at||b.published_at||b.updated_at||0)-Date.parse(a.created_at||a.published_at||a.updated_at||0)).slice(0,5).map(post=><article className="newsroom-story-card" key={post.id}>{postCoverImage(post)?<img src={resolvePostImage(postCoverImage(post))} alt={post.title} loading="lazy" onError={e=>{e.currentTarget.style.display="none";}}/>:null}<small>{post.category||"COMMUNITY"}</small><h3>{post.title}</h3><p>{post.summary}</p><a href="#stories">Read story ↗</a></article>)}{!posts.length&&<p className="newsroom-no-stories">New stories will appear here when published.</p>}</div></section>
 <SponsoredAds placement="home"/><SponsoredAds placement="global"/><LivePulse/><SponsoredAds placement="news"/>
