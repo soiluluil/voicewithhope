@@ -51,6 +51,14 @@ function applyThemeConfig(config){
   window.dispatchEvent(new Event("vwh-theme-change"));
 }
 
+function setPreferredMode(mode){
+  const next=mode==="dark"?"dark":"light";
+  try{localStorage.setItem("vwh_mode_preference",next);}catch(_){ }
+  document.documentElement.dataset.vwhMode=next;
+  document.body.dataset.vwhMode=next;
+  window.dispatchEvent(new Event("vwh-theme-change"));
+}
+
 function ThemeLoader(){
   useEffect(()=>{
     let alive=true;
@@ -129,8 +137,8 @@ function Header(){
   },[]);
   function toggleMode(){
     const next=dark?"light":"dark";
-    try{localStorage.setItem("vwh_mode_preference",next);}catch(_){}
-    document.documentElement.dataset.vwhMode=next;document.body.dataset.vwhMode=next;setDark(next==="dark");window.dispatchEvent(new Event("vwh-theme-change"));
+    setPreferredMode(next);
+    setDark(next==="dark");
   }
   return <>
     <SponsoredAds placement="header"/>
@@ -389,6 +397,7 @@ function AdminTeamAvatar({url,token,name}){
 
 function Admin(){
   const [token,setToken]=useState(sessionStorage.getItem("vwh_token")||"");
+  const [dark,setDark]=useState(()=>document.body.dataset.vwhMode==="dark");
   const [user,setUser]=useState(""),[pass,setPass]=useState("");
   const [me,setMe]=useState(null),[avatarSrc,setAvatarSrc]=useState(""),[overview,setOverview]=useState(null),[posts,setPosts]=useState([]),[issues,setIssues]=useState([]);
   const [tab,setTab]=useState(()=>{try{return sessionStorage.getItem("vwh_admin_tab")||"overview";}catch{return "overview";}}),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -400,9 +409,11 @@ function Admin(){
 
   const isSuper=me?.role==="super_admin";
   const canAccess=feature=>isSuper||normalizePermissions(me?.permissions).includes(feature);
-  const panelStyle={background:"#fff",border:"1px solid #e8e8ec",borderRadius:14,padding:18,marginBottom:16};
-  const buttonStyle={border:0,borderRadius:9,padding:"10px 14px",cursor:"pointer",fontWeight:700,margin:"4px"};
-  const mutedStyle={color:"#777",fontSize:13};
+  const panelStyle={background:"var(--admin-card)",color:"var(--admin-text)",border:"1px solid var(--admin-border)",borderRadius:12,padding:18,marginBottom:16};
+  const buttonStyle={background:"var(--admin-elevated)",color:"var(--admin-text)",border:"1px solid var(--admin-border)",borderRadius:8,padding:"10px 14px",cursor:"pointer",fontWeight:700,margin:"4px"};
+  const mutedStyle={color:"var(--admin-muted)",fontSize:13};
+  function toggleAdminMode(){const next=dark?"light":"dark";setPreferredMode(next);setDark(next==="dark");}
+  useEffect(()=>{const sync=()=>setDark(document.body.dataset.vwhMode==="dark");window.addEventListener("vwh-theme-change",sync);sync();return()=>window.removeEventListener("vwh-theme-change",sync);},[]);
 
   async function load(t){
     try{
@@ -616,7 +627,7 @@ function Admin(){
 }
   function logout(){sessionStorage.removeItem("vwh_token");setToken("");setMe(null);setOverview(null);setPosts([]);setIssues([]);}
 
-  if(!token)return <div className="admin-login"><Link to="/" className="back">← Back to website</Link><div className="login-box"><img src={logo} alt="Voice With Hope"/><div className="section-tag">PRIVATE CONTROL ROOM</div><p>Sign in to manage Voice With Hope content, security and platform operations.</p><form onSubmit={login}><input autoComplete="username" value={user} onChange={e=>setUser(e.target.value)} placeholder="Username" required/><input autoComplete="current-password" type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="Password" required/><button className="btn light">Secure sign in <Shield size={16}/></button></form>{error&&<p className="notice">{error}</p>}<small>Access is verified by the backend. Never share administrator credentials.</small></div></div>;
+  if(!token)return <div className="admin-login"><Link to="/" className="back">← Back to website</Link><div className="login-box"><button type="button" className="admin-theme-toggle" onClick={toggleAdminMode} aria-label={`Switch to ${dark?"light":"dark"} mode`}>{dark?<Sun size={16}/>:<Moon size={16}/>} {dark?"Light mode":"Dark mode"}</button><img src={logo} alt="Voice With Hope"/><div className="section-tag">PRIVATE CONTROL ROOM</div><p>Sign in to manage Voice With Hope content, security and platform operations.</p><form onSubmit={login}><input autoComplete="username" value={user} onChange={e=>setUser(e.target.value)} placeholder="Username" required/><input autoComplete="current-password" type="password" value={pass} onChange={e=>setPass(e.target.value)} placeholder="Password" required/><button className="btn light">Secure sign in <Shield size={16}/></button></form>{error&&<p className="notice">{error}</p>}<small>Access is verified by the backend. Never share administrator credentials.</small></div></div>;
 
   const tabs=[["overview","Overview","overview"],["analytics","Analytics","analytics"],["broadcasts","Broadcasts","broadcasts"],["appearance","Appearance","appearance"],["posts","Posts","posts"],["issues","Issues","issues"],["community","Subscribers","subscribers"],["reports","Reports","reports"],...[ ["social","Social Pulse","social"] ].filter(([id,,feature])=>canAccess(feature)),...(isSuper?[["ads","Ads manager",null],["admins","Admin team",null],["backups","Database",null],["security","Security",null],["audit","Activity log",null]]:[])].filter(([id,,feature])=>!feature||canAccess(feature));
   const statCards=overview?Object.entries(overview).filter(([k])=>k!=="lockdown").map(([k,v])=><div key={k} style={{...panelStyle,margin:0}}><span style={mutedStyle}>{k.replaceAll("_"," ").toUpperCase()}</span><h2 style={{margin:"8px 0 0",fontSize:27}}>{v}</h2></div>):null;
@@ -646,7 +657,7 @@ function Admin(){
 </aside>
 
     <section className="admin-main" style={{minWidth:0}}>
-      <div className="admin-top"><div><div className="section-tag">VOICE WITH HOPE / {me?.role?.toUpperCase()}</div><h1>{tabs.find(x=>x[0]===tab)?.[1]||"Dashboard"}<span>.</span></h1></div><Link to="/" className="text-link">View website ↗</Link></div>
+      <div className="admin-top"><div><div className="section-tag">VOICE WITH HOPE / {me?.role?.toUpperCase()}</div><h1>{tabs.find(x=>x[0]===tab)?.[1]||"Dashboard"}<span>.</span></h1></div><div className="admin-top-actions"><button type="button" className="admin-theme-toggle" onClick={toggleAdminMode} aria-label={`Switch to ${dark?"light":"dark"} mode`}>{dark?<Sun size={16}/>:<Moon size={16}/>} {dark?"Light mode":"Dark mode"}</button><Link to="/" className="text-link">View website ↗</Link></div></div>
       {error&&<p className="notice">{error}</p>}{notice&&<p className="notice">{notice}</p>}
       {security?.lockdown&&<p className="notice" style={{border:"1px solid #c9162b"}}>EMERGENCY LOCKDOWN ACTIVE — public submissions and content changes are blocked.</p>}
       {tab==="overview"&&<>
@@ -661,7 +672,7 @@ function Admin(){
 
       {tab==="analytics"&&<><div style={{...panelStyle,display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}><label>Period <select value={period} onChange={e=>setPeriod(Number(e.target.value))}><option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option><option value={365}>365 days</option></select></label><button style={buttonStyle} onClick={exportAnalytics}>Export CSV</button></div>
         <div className="stats" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:12}}>{[["Page views",analytics?.page_views],["Unique sessions",analytics?.unique_sessions]].map(([k,v])=><div key={k} style={panelStyle}><span style={mutedStyle}>{k}</span><h2>{v??"—"}</h2></div>)}</div>
-        <div style={panelStyle}><h2>Daily traffic</h2>{!analytics?.daily_trend?.length?<p style={mutedStyle}>No analytics events recorded yet. Page-view tracking starts after this update is installed.</p>:analytics.daily_trend.map(x=><div key={x.day} style={{display:"grid",gridTemplateColumns:"100px 1fr 70px",gap:10,alignItems:"center",margin:"10px 0"}}><small>{x.day}</small><div style={{height:9,background:"#eee",borderRadius:9,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.max(2,x.views/Math.max(...analytics.daily_trend.map(y=>y.views))*100)}%`,background:"#c9162b"}}/></div><b>{x.views} views</b></div>)}</div>
+        <div style={panelStyle}><h2>Daily traffic</h2>{!analytics?.daily_trend?.length?<p style={mutedStyle}>No analytics events recorded yet. Page-view tracking starts after this update is installed.</p>:analytics.daily_trend.map(x=><div key={x.day} style={{display:"grid",gridTemplateColumns:"100px 1fr 70px",gap:10,alignItems:"center",margin:"10px 0"}}><small>{x.day}</small><div style={{height:9,background:"var(--admin-elevated)",borderRadius:9,overflow:"hidden"}}><div style={{height:"100%",width:`${Math.max(2,x.views/Math.max(...analytics.daily_trend.map(y=>y.views))*100)}%`,background:"#c9162b"}}/></div><b>{x.views} views</b></div>)}</div>
         <div style={panelStyle}><h2>Popular pages</h2>{(analytics?.popular_pages||[]).map(x=><p key={x.page}>{x.page} <b style={{float:"right"}}>{x.views}</b></p>)}</div>
         <div style={panelStyle}><h2>Traffic sources</h2>{(analytics?.sources||[]).map(x=><p key={x.source}>{x.source} <b style={{float:"right"}}>{x.count}</b></p>)}<p style={mutedStyle}>{analytics?.privacy_note}</p></div>
       </>}
@@ -678,7 +689,7 @@ function Admin(){
           <p style={mutedStyle}>Control which public social sources appear on the homepage. Access is limited to administrators granted the Social Pulse permission and the Super Admin.</p>
           {[["enabled","Community Pulse"],["bluesky_enabled","Bluesky"],["mastodon_enabled","Mastodon"]].map(([key,label])=><div className="admin-item" key={key}>
             <div><b>{label}</b><small>{key==="enabled"?"Master switch for the public feed":key==="bluesky_enabled"?"Public posts found through Bluesky search":"Public hashtag timelines from the configured Mastodon server"}</small></div>
-            <button type="button" aria-pressed={!!socialSettings[key]} onClick={()=>updateSocialSetting(key,!socialSettings[key])} style={{minWidth:92,background:socialSettings[key]?"#e7f5ec":"#f2e8e8",color:socialSettings[key]?"#176b3a":"#a12632",border:"1px solid currentColor",borderRadius:20,padding:"9px 15px",fontWeight:800}}>{socialSettings[key]?"ON":"OFF"}</button>
+            <button type="button" className={`admin-toggle ${socialSettings[key]?"is-on":"is-off"}`} aria-pressed={!!socialSettings[key]} onClick={()=>updateSocialSetting(key,!socialSettings[key])}>{socialSettings[key]?"ON":"OFF"}</button>
           </div>)}
           <p style={mutedStyle}>Feed refreshes every 2 minutes. Bluesky uses its public AppView search API. Mastodon uses public hashtag timelines on the configured instance (default: mastodon.social). Either service may rate-limit or temporarily restrict public access.</p>
         </div>
@@ -718,10 +729,10 @@ function Admin(){
               </select>
               <button type="button" onClick={()=>signoutAdminSessions(a)}>Sign out sessions</button>
               <button onClick={()=>toggleAdmin(a.id,!a.active)}>{a.active?"Deactivate":"Activate"}</button>
-              <button onClick={()=>permanentlyDeleteAdmin(a)} style={{color:"#b42332"}}><Trash2 size={14}/> Permanently delete</button>
+              <button onClick={()=>permanentlyDeleteAdmin(a)} style={{color:"var(--admin-danger)"}}><Trash2 size={14}/> Permanently delete</button>
             </div>}
             {a.role==="super_admin" && a.id!==me?.id && <div className="admin-team-actions">
-              <button type="button" onClick={()=>permanentlyDeleteAdmin(a)} style={{color:"#b42332",border:"1px solid #b42332"}}><Trash2 size={14}/> Delete this Super Admin</button>
+              <button type="button" onClick={()=>permanentlyDeleteAdmin(a)} style={{color:"var(--admin-danger)",border:"1px solid var(--admin-danger)"}}><Trash2 size={14}/> Delete this Super Admin</button>
             </div>}
           </div>)}
         </div>
@@ -741,7 +752,7 @@ function Admin(){
       type="button"
       onClick={permanentlyClearLoginHistory}
       style={{
-        background: "#b42332",
+        background: "var(--admin-danger)",
         color: "#fff",
         border: "none",
         padding: "10px 15px",
@@ -760,34 +771,37 @@ function Admin(){
             <div className="admin-login-meta"><span>{[x.city,x.country].filter(v=>v&&v!=="Unknown").join(", ")||"Location unknown"}</span><small>{x.device} · {x.browser}</small></div>
           </div>):<p style={mutedStyle}>No administrator login events have been recorded yet. New logins will appear here.</p>}
         </div>
-<div style={panelStyle}>
-  <h2>Database protection</h2>
-  <p style={mutedStyle}>This site uses Cloudflare D1. Local SQLite backup files and one-click restore are not supported by this Worker, so these controls are intentionally disabled rather than showing fake backup records.</p>
-  <p style={mutedStyle}>Before applying migrations or making production changes, use the D1 database's Cloudflare-managed Time Travel / backup features in the Cloudflare dashboard. Verify a restore point is available before proceeding.</p>
-  <p style={mutedStyle}>The application will never automatically overwrite or reset the production database.</p>
-</div>
+</>}
+      {tab==="backups"&&isSuper&&<>
+        <div style={panelStyle}>
+          <h2>Database protection</h2>
+          <p style={mutedStyle}>This site uses Cloudflare D1. Local SQLite backup files and one-click restore are not supported by this Worker, so this panel does not show local backup or restore controls.</p>
+          <p style={mutedStyle}>Use Cloudflare D1 managed backups or Time Travel before applying migrations or making production changes. Verify a restore point in Cloudflare before proceeding.</p>
+          <p style={mutedStyle}>The application will never automatically overwrite or reset the production database.</p>
+        </div>
+        <div style={panelStyle}>
+          <h2>Local backups</h2>
+          <p className="admin-empty" role="status">No local backup records are available through this Worker deployment. Database recovery is managed by Cloudflare D1.</p>
+        </div>
+      </>}
+      {tab==="audit"&&isSuper&&<>
         <div style={panelStyle}>
           <div className="activity-log-heading">
             <div><h2>Recent administrator activity</h2><p style={mutedStyle}>Activity records can be permanently cleared by the Super Admin.</p></div>
             <button type="button" className="activity-purge-button" onClick={permanentlyClearAudit}><Trash2 size={15}/> Permanently delete history</button>
           </div>
-          {audit.length?audit.map(x=><div className="admin-item" key={x.id}><div><b>{x.action}</b><small>{x.username||"System"} · {x.details} · {new Date(x.created_at).toLocaleString()}</small></div></div>):<p style={mutedStyle}>No activity log entries are currently available.</p>}
-        </div>
-        <div style={panelStyle}>
-          <h2>Protected security events</h2>
-          <p style={mutedStyle}>These separate security records preserve a trace of critical actions such as activity-history deletion. They are not part of the deletable activity log.</p>
-          {securityEvents.length?securityEvents.map(x=><div className="admin-item" key={x.id}><div><b>{x.event}</b><small>{x.username} · {x.details} · {new Date(x.created_at).toLocaleString()}</small></div></div>):<p style={mutedStyle}>No protected security events recorded.</p>}
+          {audit.length?audit.map(x=><div className="admin-item" key={x.id}><div><b>{x.action}</b><small>{x.username||"System"} · {x.details} · {new Date(x.created_at).toLocaleString()}</small></div></div>):<p className="admin-empty" role="status">No activity log entries are currently available.</p>}
         </div>
       </>}
       {tab==="security"&&isSuper&&<>
         <div style={panelStyle}>
           <h2>Security status</h2>
-          <div style={{...panelStyle,marginTop:14,marginBottom:14,background:"#f8f9fc"}}>
+          <div style={{...panelStyle,marginTop:14,marginBottom:14,background:"var(--admin-elevated)"}}>
             <h3 style={{margin:"0 0 8px"}}>Hope AI chatbot</h3>
             <p style={mutedStyle}>Offline knowledge base · {hopeAISettings.knowledge_base_questions??0} prepared questions</p>
             <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
               <b>Chatbot status: {hopeAISettings.enabled?"ON":"OFF"}</b>
-              <button type="button" style={{...buttonStyle,background:hopeAISettings.enabled?"#b42332":"#176b3a",color:"#fff"}} onClick={()=>updateHopeAI(!hopeAISettings.enabled)}>{hopeAISettings.enabled?"Turn Hope AI OFF":"Turn Hope AI ON"}</button>
+              <button type="button" style={{...buttonStyle,background:hopeAISettings.enabled?"var(--admin-danger)":"var(--admin-success)",color:"#fff"}} onClick={()=>updateHopeAI(!hopeAISettings.enabled)}>{hopeAISettings.enabled?"Turn Hope AI OFF":"Turn Hope AI ON"}</button>
             </div>
             <p style={mutedStyle}>When OFF, the chatbot is hidden from the homepage and its public chat endpoint is disabled.</p>
           </div>
@@ -795,7 +809,7 @@ function Admin(){
           <p>Emergency lockdown: <b>{security?.lockdown?"ON":"OFF"}</b> · Maintenance mode: <b>{security?.maintenance_mode?"ON":"OFF"}</b></p>
           <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:14}}>
             <button type="button" style={buttonStyle} onClick={toggleLockdown}>{security?.lockdown?"Deactivate emergency lockdown":"Enable emergency lockdown"}</button>
-            <button type="button" style={{...buttonStyle,background:security?.maintenance_mode?"#176b3a":"#b42332",color:"#fff"}} onClick={async()=>{const enabled=!security?.maintenance_mode;if(!window.confirm(enabled?"Enable maintenance mode? Public visitors will see the maintenance screen; Super Admin can still sign in.":"Disable maintenance mode and reopen the public website?"))return;try{await api("/api/admin/settings",{method:"PUT",token,body:JSON.stringify({key:"maintenance_mode",value:enabled?"1":"0"})});const updated=await api("/api/admin/security",{token});setSecurity(updated);setNotice(`Maintenance mode ${enabled?"enabled":"disabled"}.`);}catch(e){setError(e.message);}}}>{security?.maintenance_mode?"Turn maintenance OFF":"Turn maintenance ON"}</button>
+            <button type="button" style={{...buttonStyle,background:security?.maintenance_mode?"var(--admin-success)":"var(--admin-danger)",color:"#fff"}} onClick={async()=>{const enabled=!security?.maintenance_mode;if(!window.confirm(enabled?"Enable maintenance mode? Public visitors will see the maintenance screen; Super Admin can still sign in.":"Disable maintenance mode and reopen the public website?"))return;try{await api("/api/admin/settings",{method:"PUT",token,body:JSON.stringify({key:"maintenance_mode",value:enabled?"1":"0"})});const updated=await api("/api/admin/security",{token});setSecurity(updated);setNotice(`Maintenance mode ${enabled?"enabled":"disabled"}.`);}catch(e){setError(e.message);}}}>{security?.maintenance_mode?"Turn maintenance OFF":"Turn maintenance ON"}</button>
           </div>
           <p style={mutedStyle}>Maintenance mode temporarily blocks public pages and public API requests. The admin control room and maintenance status endpoint remain available so the Super Admin can turn it off.</p>
         </div>
