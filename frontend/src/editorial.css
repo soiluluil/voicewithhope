@@ -1155,7 +1155,7 @@ body[data-vwh-mode="dark"] .admin a:focus-visible{
 
 /* Homepage dark palette: black canvas, charcoal cards, neutral borders.
    Keep existing red links and action buttons untouched. */
-html[data-vwh-mode="dark"] body .editorial-home{
+body[data-vwh-mode="dark"] .editorial-home{
   --paper:#050505;
   --wash:#0b0b0b;
   --ink:#f5f5f5;
@@ -1168,41 +1168,41 @@ html[data-vwh-mode="dark"] body .editorial-home{
   --theme-muted:#a3a3a3;
   --theme-border:#414141;
 }
-html[data-vwh-mode="dark"] body .editorial-home #global-pulse .pulse-news-list,
-html[data-vwh-mode="dark"] body .editorial-home #issues .issue-grid,
-html[data-vwh-mode="dark"] body .editorial-home #stories .story-grid,
-html[data-vwh-mode="dark"] body .editorial-home #community-pulse .social-pulse-strip{
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-news-list,
+body[data-vwh-mode="dark"] .editorial-home #issues .issue-grid,
+body[data-vwh-mode="dark"] .editorial-home #stories .story-grid,
+body[data-vwh-mode="dark"] .editorial-home #community-pulse .social-pulse-strip{
   background:#101010!important;
   border-color:#3b3b3b!important;
 }
-html[data-vwh-mode="dark"] body .editorial-home #global-pulse .pulse-news-item,
-html[data-vwh-mode="dark"] body .editorial-home #issues .issue-grid>.issue-card,
-html[data-vwh-mode="dark"] body .editorial-home #stories .story-grid>.story,
-html[data-vwh-mode="dark"] body .editorial-home #community-pulse .social-pulse-items>a,
-html[data-vwh-mode="dark"] body .editorial-home .newsroom-sidebar .sidebar-broadcast,
-html[data-vwh-mode="dark"] body .editorial-home .newsroom-sidebar .sidebar-pulse,
-html[data-vwh-mode="dark"] body .editorial-home .newsroom-sidebar .sidebar-note,
-html[data-vwh-mode="dark"] body .editorial-home .newsroom-story-card{
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-news-item,
+body[data-vwh-mode="dark"] .editorial-home #issues .issue-grid>.issue-card,
+body[data-vwh-mode="dark"] .editorial-home #stories .story-grid>.story,
+body[data-vwh-mode="dark"] .editorial-home #community-pulse .social-pulse-items>a,
+body[data-vwh-mode="dark"] .editorial-home .newsroom-sidebar .sidebar-broadcast,
+body[data-vwh-mode="dark"] .editorial-home .newsroom-sidebar .sidebar-pulse,
+body[data-vwh-mode="dark"] .editorial-home .newsroom-sidebar .sidebar-note,
+body[data-vwh-mode="dark"] .editorial-home .newsroom-story-card{
   background:#1a1a1a!important;
   color:#f5f5f5!important;
   border-color:#414141!important;
   box-shadow:none!important;
 }
-html[data-vwh-mode="dark"] body .editorial-home #global-pulse .pulse-news-item h3,
-html[data-vwh-mode="dark"] body .editorial-home #issues .issue-grid>.issue-card h3,
-html[data-vwh-mode="dark"] body .editorial-home #stories .story-grid>.story h3,
-html[data-vwh-mode="dark"] body .editorial-home #community-pulse .social-pulse-items>a strong,
-html[data-vwh-mode="dark"] body .editorial-home .newsroom-story-card h3{
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-news-item h3,
+body[data-vwh-mode="dark"] .editorial-home #issues .issue-grid>.issue-card h3,
+body[data-vwh-mode="dark"] .editorial-home #stories .story-grid>.story h3,
+body[data-vwh-mode="dark"] .editorial-home #community-pulse .social-pulse-items>a strong,
+body[data-vwh-mode="dark"] .editorial-home .newsroom-story-card h3{
   color:#f5f5f5!important;
 }
-html[data-vwh-mode="dark"] body .editorial-home #global-pulse .pulse-news-item p,
-html[data-vwh-mode="dark"] body .editorial-home #global-pulse .pulse-news-meta,
-html[data-vwh-mode="dark"] body .editorial-home #global-pulse .pulse-news-footer,
-html[data-vwh-mode="dark"] body .editorial-home #issues .issue-grid>.issue-card .issue-description,
-html[data-vwh-mode="dark"] body .editorial-home #issues .issue-grid>.issue-card .issue-top,
-html[data-vwh-mode="dark"] body .editorial-home #stories .story-grid>.story .story-summary,
-html[data-vwh-mode="dark"] body .editorial-home #stories .story-grid>.story .story-date,
-html[data-vwh-mode="dark"] body .editorial-home #community-pulse .social-pulse-items>a p,
-html[data-vwh-mode="dark"] body .editorial-home .newsroom-story-card p{
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-news-item p,
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-news-meta,
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-news-footer,
+body[data-vwh-mode="dark"] .editorial-home #issues .issue-grid>.issue-card .issue-description,
+body[data-vwh-mode="dark"] .editorial-home #issues .issue-grid>.issue-card .issue-top,
+body[data-vwh-mode="dark"] .editorial-home #stories .story-grid>.story .story-summary,
+body[data-vwh-mode="dark"] .editorial-home #stories .story-grid>.story .story-date,
+body[data-vwh-mode="dark"] .editorial-home #community-pulse .social-pulse-items>a p,
+body[data-vwh-mode="dark"] .editorial-home .newsroom-story-card p{
   color:#c4c4c4!important;
 }
