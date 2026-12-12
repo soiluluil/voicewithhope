@@ -78,6 +78,7 @@ function autoplayEmbedUrl(item) {
   } catch { return raw; }
 }
 
+const ICE_SERVERS=[{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}];
 function signalUrl(path) {
   const base = API || window.location.origin;
   return base.replace(/^http:/,"ws:").replace(/^https:/,"wss:") + path;
@@ -90,8 +91,8 @@ function CameraViewer({item}) {
     const peerId=(globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now()).replace(/[^A-Za-z0-9_-]/g,"").slice(0,70);
     const start=()=>{
       ws=new WebSocket(signalUrl(`/api/broadcasts/${item.id}/signal?role=viewer&peer_id=${peerId}`));
-      pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
-      pc.ontrack=e=>{if(alive&&videoRef.current){videoRef.current.srcObject=e.streams[0];setState("Live camera connected");}};
+      pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
+      pc.ontrack=e=>{if(alive&&videoRef.current){videoRef.current.srcObject=e.streams[0];videoRef.current.play().catch(()=>{});setState("Live camera connected");}};
       pc.onicecandidate=e=>{if(e.candidate&&ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ice",data:e.candidate.toJSON()}));};
       pc.onconnectionstatechange=()=>{if(alive&&["failed","disconnected"].includes(pc.connectionState))setState("Camera connection interrupted. Retrying may be needed.");};
       ws.onopen=()=>ws.send(JSON.stringify({type:"viewer_ready"}));
@@ -112,7 +113,7 @@ function CameraViewer({item}) {
     return()=>{alive=false;try{ws?.close()}catch{};try{pc?.close()}catch{}};
   },[item.id]);
   return <div style={{background:"#080d14",borderRadius:12,overflow:"hidden"}}>
-    <video ref={videoRef} autoPlay playsInline controls
+    <video ref={videoRef} autoPlay playsInline controls muted
   style={{width:"100%",aspectRatio:"16/9",display:"block",background:"#080d14"}}
 />
     <small style={{display:"block",padding:8,color:"#c5cbd5"}}>{state}. If viewers cannot connect across networks, configure a TURN relay.</small>
@@ -135,7 +136,7 @@ function CameraBroadcaster({item,token}) {
         const msg=JSON.parse(ev.data||"{}");
         if(msg.type==="viewer_joined"){
           const peerId=msg.peer_id;
-          const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+          const pc=new RTCPeerConnection({iceServers:ICE_SERVERS});
           peersRef.current[peerId]=pc;
           stream.getTracks().forEach(track=>pc.addTrack(track,stream));
           pc.onicecandidate=e=>{if(e.candidate&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"ice",peer_id:peerId,data:e.candidate.toJSON()}));};
@@ -273,13 +274,14 @@ export function BroadcastAdmin({token}){
     const payload={...form,embed_url:toProviderEmbedUrl(form.embed_url,form.provider)};
     if(editing)await call(`/api/admin/broadcasts/${editing}`,{token,method:"PUT",body:JSON.stringify(payload)});
     else await call("/api/admin/broadcasts",{token,method:"POST",body:JSON.stringify(payload)});setForm(empty);setEditing(null);await load();setMessage("Broadcast saved.");}catch(e){setMessage(e.message)}finally{setBusy(false)}}
- async function action(id,verb,method="POST",payload={}){setMessage("");try{await call(`/api/admin/broadcasts/${id}/${verb}`,{token,method,body:JSON.stringify(payload)});await load();setMessage(verb==="live"?"Broadcast is now live.":verb==="end"?"Broadcast ended.":verb==="schedule"?"Broadcast scheduled.":"Broadcast updated.");}catch(e){setMessage(e.message||"Broadcast action failed.")}}
+ async function action(id,verb,method="POST",payload={}){setMessage("");const item=items.find(x=>x.id===id);try{await call(`/api/admin/broadcasts/${id}/${verb}`,{token,method,body:JSON.stringify(payload)});await load();setMessage(verb==="live"&&(item?.mode==="camera"||item?.camera_enabled)?"Broadcast is live. Press Start camera + microphone below to show your video.":verb==="live"?"Broadcast is now live.":verb==="end"?"Broadcast ended.":verb==="schedule"?"Broadcast scheduled.":"Broadcast updated.");}catch(e){setMessage(e.message||"Broadcast action failed.")}}
  async function remove(id){if(!confirm("Delete this broadcast permanently?"))return;setMessage("");try{await call(`/api/admin/broadcasts/${id}`,{token,method:"DELETE"});await load();setMessage("Broadcast deleted.");}catch(e){setMessage(e.message||"Could not delete broadcast.")}}
  return <div style={{display:"grid",gap:18}}>
   <section className="admin-panel" style={{background:"var(--admin-card)",color:"var(--admin-text)",border:"1px solid var(--admin-border)",padding:18,borderRadius:12}}><h2>{editing?"Edit broadcast":"Create broadcast"}</h2><form onSubmit={save} style={{display:"grid",gap:10}}>
    <input required minLength="3" maxLength="140" placeholder="Broadcast title" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/>
    <textarea placeholder="Description" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/>
    <select value={form.mode} onChange={e=>setForm({...form,mode:e.target.value})}><option value="external">External provider embed</option><option value="direct">Recorded video / video premiere</option><option value="camera">System camera + microphone</option></select>
+   {form.mode==="camera"&&<small style={{color:"var(--admin-muted)"}}>Save the broadcast, choose Go live in the library, then press Start camera + microphone below. Your live preview appears here; public viewers see it muted until they turn on sound.</small>}
    {form.mode==="external"&&<select value={form.provider} onChange={e=>setForm({...form,provider:e.target.value})}><option value="youtube">YouTube Live</option><option value="x">X (Twitter) Live / official embed</option><option value="twitch">Twitch</option><option value="facebook">Facebook Live</option><option value="vimeo">Vimeo</option><option value="news">News website live player</option><option value="custom">Other official embeddable player</option></select>}
    {form.mode === "external" && <input required placeholder="Official HTTPS embed/player URL (iframe src)" value={form.embed_url} onChange={(e) => setForm({ ...form, embed_url: e.target.value })} />}
    {form.mode === "external" && <small style={{ color: "var(--admin-muted)" }}>Use the provider's official Embed / Share player URL. The source website must permit embedding.</small>}
