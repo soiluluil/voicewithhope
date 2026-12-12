@@ -1976,6 +1976,7 @@ body:not([data-vwh-mode="dark"]) #global-pulse .pulse-mobile-content button[styl
 
 /* Rebuilt Ads Manager */
 .ads-manager{width:100%;min-width:0;color:#202431}
+.story-video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin:0 0 14px;background:#10151d}
 .ads-manager-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:24px 0 18px}
 .ads-manager-intro h2{font:700 clamp(24px,3vw,32px) 'Space Grotesk';margin:7px 0!important}
 .ads-manager-intro p,.ads-help{color:#697386;font-size:13px;line-height:1.65;margin:0}
