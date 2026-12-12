@@ -260,18 +260,19 @@ useEffect(()=>{
   let alive=true;
   api("/api/posts").then(async data=>{
     const list=Array.isArray(data)?data:[];
-    // The public posts list may omit support totals, so load each story's
-    // existing public support summary before enabling support-based sorting.
+    // Show published stories as soon as the main feed arrives. Support totals
+    // are supplemental and should not delay the homepage's live content.
+    if(alive)setPosts(list.map(post=>({...post,support_count:Number(post.support_count??post.supports??0)||0})));
     const enriched=await Promise.all(list.map(async post=>{
       try{
         const support=await api(`/api/posts/${post.id}/support`);
-        return {...post,support_count:Number(support.support_count??post.support_count??0)||0};
+        return {...post,support_count:Number(support.support_count??post.support_count??post.supports??0)||0};
       }catch(_){
         return {...post,support_count:Number(post.support_count??post.supports??0)||0};
       }
     }));
     if(alive)setPosts(enriched);
-  }).catch(()=>{if(alive)setPosts([]);});
+  }).catch(()=>{});
   api("/api/issues").then(data=>{if(alive)setIssues(Array.isArray(data)?data:[])}).catch(()=>{});
   api("/api/theme").then(config=>{if(alive)setHeroSettings({hero_mode:"fixed",hero_image_url:config.hero_image_url||"",community_image_url:config.community_image_url||"",stories_image_url:config.stories_image_url||""});}).catch(()=>{});
   return()=>{alive=false};
