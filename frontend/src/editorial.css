@@ -1390,3 +1390,14 @@ body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-mobile-content b
 body[data-vwh-mode="dark"] .editorial-home #community .join-form button.btn.light{
   background:#b43a4b!important;border-color:#b43a4b!important;color:#fff!important;
 }
+
+
+/* Final light-mode surface cleanup: remove the remaining blush tint. */
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse,
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse .pulse-news-list,
+body:not([data-vwh-mode="dark"]) .editorial-home #community-pulse .social-pulse-strip,
+body:not([data-vwh-mode="dark"]) .editorial-home #issues .issue-grid,
+body:not([data-vwh-mode="dark"]) .editorial-home #issues .submit-panel{
+  background:#fff!important;
+  box-shadow:none!important;
+}
