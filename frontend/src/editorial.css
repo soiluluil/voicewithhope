@@ -979,6 +979,7 @@ body[data-vwh-mode="dark"] .admin a:focus-visible{
 }
 #stories .story-grid>.story:nth-child(2n),
 #stories .story-grid>.story:nth-child(3n){border-right:1px solid var(--rule)!important}
+#stories .story-grid>.story>img:not(:first-of-type){display:none!important}
 #stories .story-grid>.story>img,
 #stories .story-grid>.story>video{
   display:block;width:100%;aspect-ratio:16/9;object-fit:cover;margin:0 0 3px;
