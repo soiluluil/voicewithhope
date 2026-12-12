@@ -907,3 +907,10 @@ body[data-vwh-mode="dark"] .admin button:focus-visible,
 body[data-vwh-mode="dark"] .admin a:focus-visible{
   outline:2px solid #fff!important;outline-offset:2px;
 }
+body[data-vwh-mode="dark"] .admin .brand,
+body[data-vwh-mode="dark"] .admin .brand *,
+body[data-vwh-mode="dark"] .admin-top h1 span{color:#fff!important}
+body[data-vwh-mode="dark"] .admin .admin-main button *{color:#000!important}
+body[data-vwh-mode="dark"] .admin .admin-nav-list button:not(.active) *{color:#fff!important}
+body[data-vwh-mode="dark"] .admin .admin-nav-list button.active *{color:#000!important}
+body[data-vwh-mode="dark"] .admin .admin-theme-toggle *{color:#000!important}
