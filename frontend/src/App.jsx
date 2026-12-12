@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import {Routes,Route,Link,useNavigate,useLocation} from "react-router-dom";
 import {motion} from "framer-motion";
-import {ArrowUpRight,Globe2,Menu,X,Heart,Vote,Shield,Plus,LogOut,Trash2,Check,Users,Newspaper,Sun,Moon} from "lucide-react";
+import {ArrowLeft,ArrowRight,ArrowUpRight,Globe2,Menu,X,Heart,Vote,Shield,Plus,LogOut,Trash2,Check,Users,Newspaper,Sun,Moon} from "lucide-react";
 import { FaInstagram } from "react-icons/fa";
 import { BroadcastSection, BroadcastAdmin } from "./Broadcasts.jsx"; 
 import logo from "./assets/vwh-logo.jpg";
