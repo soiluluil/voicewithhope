@@ -104,6 +104,7 @@ function CameraViewer({item}) {
             const answer=await pc.createAnswer(); await pc.setLocalDescription(answer);
             ws.send(JSON.stringify({type:"answer",data:pc.localDescription}));
           } else if(msg.type==="ice"&&msg.data) await pc.addIceCandidate(msg.data);
+          else if(msg.type==="broadcaster_ready"){if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:"viewer_ready"}));setState("Broadcaster connected; starting video…");}
           else if(msg.type==="broadcaster_left")setState("Broadcaster disconnected");
         }catch(err){setState("Could not establish camera connection");}
       };
