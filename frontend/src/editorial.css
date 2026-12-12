@@ -1371,3 +1371,22 @@ body[data-vwh-mode="dark"] .editorial-home .category-live-count{
   color:#b43a4b!important;
 }
 body[data-vwh-mode="dark"] .editorial-home .category-live-count{background:#b43a4b!important}
+
+
+/* Keep the live-news and other red action controls in the burgundy accent. */
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse .pulse-refresh,
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse .pulse-mobile-content button[style*="#c9162b"],
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse .pulse-mobile-content button[style*="#d71932"],
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse .pulse-mobile-content button[style*="201, 22, 43"],
+body:not([data-vwh-mode="dark"]) .editorial-home #global-pulse .pulse-mobile-content button[style*="215, 22, 43"],
+body:not([data-vwh-mode="dark"]) .editorial-home #community .join-form button.btn.light{
+  background:#7f1728!important;border-color:#7f1728!important;color:#fff!important;
+}
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-refresh,
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-mobile-content button[style*="#c9162b"],
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-mobile-content button[style*="#d71932"],
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-mobile-content button[style*="201, 22, 43"],
+body[data-vwh-mode="dark"] .editorial-home #global-pulse .pulse-mobile-content button[style*="215, 22, 43"],
+body[data-vwh-mode="dark"] .editorial-home #community .join-form button.btn.light{
+  background:#b43a4b!important;border-color:#b43a4b!important;color:#fff!important;
+}
