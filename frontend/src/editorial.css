@@ -509,7 +509,7 @@ body[data-vwh-mode="dark"] .admin .card,
 body[data-vwh-mode="dark"] .theme-pack,
 body[data-vwh-mode="dark"] .appearance-panel,
 body[data-vwh-mode="dark"] .ads-stat,
-body[data-vwh-mode="dark"] .ads-panel,
+body[data-vwh-mode="dark"] .campaign-panel,
 body[data-vwh-mode="dark"] .ads-preview-card,
 body[data-vwh-mode="dark"] .ads-upload-box{
   background:#111111!important;
@@ -582,7 +582,7 @@ body[data-vwh-mode="dark"] #broadcast article,
 body[data-vwh-mode="dark"] .admin-item,
 body[data-vwh-mode="dark"] .admin-card,
 body[data-vwh-mode="dark"] .admin-section,
-body[data-vwh-mode="dark"] .ads-panel,
+body[data-vwh-mode="dark"] .campaign-panel,
 body[data-vwh-mode="dark"] .ads-stat{border-color:#303030!important}
 body[data-vwh-mode="dark"] .editorial-home .breaking-ticker,
 body[data-vwh-mode="dark"] .editorial-home .lead-side-empty,
@@ -814,8 +814,8 @@ html[data-vwh-mode="dark"],body[data-vwh-mode="dark"]{
 .admin-main table{display:block;max-width:100%;overflow-x:auto}
 .admin-main .stats{min-width:0}
 .admin-main .stats>div{min-width:0;overflow-wrap:anywhere}
-.admin-main .ads-stat,.admin-main .ads-panel,.admin-main .ads-preview-card,.admin-main .ads-upload-box,.admin-main .ads-placement-field,.admin-main .ads-placement-grid label,.admin-main .ads-empty{background:var(--admin-card)!important;color:var(--admin-text)!important;border-color:var(--admin-border)!important}
-.admin-main .ads-stat strong,.admin-main .ads-panel h3,.admin-main .ads-preview-card b{color:var(--admin-text)!important}
+.admin-main .ads-stat,.admin-main .campaign-panel,.admin-main .ads-preview-card,.admin-main .ads-upload-box,.admin-main .ads-placement-field,.admin-main .ads-placement-grid label,.admin-main .ads-empty{background:var(--admin-card)!important;color:var(--admin-text)!important;border-color:var(--admin-border)!important}
+.admin-main .ads-stat strong,.admin-main .campaign-panel h3,.admin-main .ads-preview-card b{color:var(--admin-text)!important}
 .admin-main .ads-stat span,.admin-main .ads-stat small,.admin-main .ads-manager-intro p,.admin-main .ads-help,.admin-main .ads-preview-card p,.admin-main .ads-metrics,.admin-main .ads-campaign-main small,.admin-main .ads-footnote,.admin-main .ads-upload-box p,.admin-main .ads-placement-field p{color:var(--admin-muted)!important}
 .admin-main .ads-new-form input:not([type=checkbox]),.admin-main .ads-new-form textarea,.admin-main .ads-new-form select,.admin-main .ads-toolbar input,.admin-main .ads-toolbar select,.admin-main .ads-campaign-actions button,.admin-main .ads-refresh,.admin-main .ads-secondary{background:var(--admin-input)!important;color:var(--admin-text)!important;border-color:var(--admin-border)!important}
 .admin-main .ads-campaign-row,.admin-main .ads-preview-wrap,.admin-main .ads-empty,.admin-main .ads-upload-preview img{border-color:var(--admin-border)!important}
