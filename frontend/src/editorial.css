@@ -824,3 +824,86 @@ html[data-vwh-mode="dark"],body[data-vwh-mode="dark"]{
 .admin .text-link{color:var(--admin-accent)}
 @media(max-width:800px){.admin-top{align-items:flex-start;gap:12px;flex-wrap:wrap}.admin-top-actions{width:100%;justify-content:space-between}.admin .admin-nav-list{max-height:220px;overflow-y:auto}.admin .admin-profile{min-width:0}.admin-main .activity-log-heading{align-items:flex-start}}
 @media(max-width:480px){.admin-main{padding:24px 16px!important}.admin-main .admin-item{gap:12px}.admin-main .admin-team-actions{padding-left:0}.admin-main .admin-login-meta{padding-left:0}.admin-main .activity-log-heading{display:grid}.admin-main .activity-purge-button{width:100%;justify-content:center}.admin-top-actions{gap:10px}}
+
+/* Strict black-and-white admin dark mode */
+body[data-vwh-mode="dark"] .admin{
+  --admin-page:#000;--admin-card:#000;--admin-elevated:#fff;--admin-input:#000;
+  --admin-text:#fff;--admin-muted:#fff;--admin-border:#fff;--admin-accent:#fff;--admin-danger:#fff;--admin-success:#fff;
+  background:#000!important;color:#fff!important;color-scheme:dark;
+}
+body[data-vwh-mode="dark"] .admin aside,
+body[data-vwh-mode="dark"] .admin-main section,
+body[data-vwh-mode="dark"] .admin-main article,
+body[data-vwh-mode="dark"] .admin-main fieldset,
+body[data-vwh-mode="dark"] .admin-main .admin-panel,
+body[data-vwh-mode="dark"] .admin-main .admin-card,
+body[data-vwh-mode="dark"] .admin-main .admin-section,
+body[data-vwh-mode="dark"] .admin-main .panel,
+body[data-vwh-mode="dark"] .admin-main .card,
+body[data-vwh-mode="dark"] .admin-main .appearance-panel,
+body[data-vwh-mode="dark"] .admin-main .admin-item,
+body[data-vwh-mode="dark"] .admin-main .stats>div,
+body[data-vwh-mode="dark"] .admin-main .permission-grid,
+body[data-vwh-mode="dark"] .admin-main .admin-empty,
+body[data-vwh-mode="dark"] .admin-main .ads-stat,
+body[data-vwh-mode="dark"] .admin-main .campaign-panel,
+body[data-vwh-mode="dark"] .admin-main .ads-preview-card,
+body[data-vwh-mode="dark"] .admin-main .ads-upload-box,
+body[data-vwh-mode="dark"] .admin-main .ads-placement-field,
+body[data-vwh-mode="dark"] .admin-main .ads-placement-grid label,
+body[data-vwh-mode="dark"] .admin-main table,
+body[data-vwh-mode="dark"] .admin-main th,
+body[data-vwh-mode="dark"] .admin-main td,
+body[data-vwh-mode="dark"] .admin-main [style*="background"]{
+  background:#000!important;background-image:none!important;color:#fff!important;border-color:#fff!important;box-shadow:none!important;
+}
+body[data-vwh-mode="dark"] .admin,
+body[data-vwh-mode="dark"] .admin aside button,
+body[data-vwh-mode="dark"] .admin-main p,
+body[data-vwh-mode="dark"] .admin-main small,
+body[data-vwh-mode="dark"] .admin-main label,
+body[data-vwh-mode="dark"] .admin-main a,
+body[data-vwh-mode="dark"] .admin-main .muted,
+body[data-vwh-mode="dark"] .admin-main .section-tag,
+body[data-vwh-mode="dark"] .admin .admin-profile-info strong,
+body[data-vwh-mode="dark"] .admin .admin-profile-info span,
+body[data-vwh-mode="dark"] .admin .admin-team-role,
+body[data-vwh-mode="dark"] .admin .notice{
+  color:#fff!important;
+}
+body[data-vwh-mode="dark"] .admin input:not([type="checkbox"]):not([type="radio"]),
+body[data-vwh-mode="dark"] .admin textarea,
+body[data-vwh-mode="dark"] .admin select{
+  background:#000!important;color:#fff!important;border-color:#fff!important;box-shadow:none!important;-webkit-text-fill-color:#fff!important;
+}
+body[data-vwh-mode="dark"] .admin input::placeholder,
+body[data-vwh-mode="dark"] .admin textarea::placeholder{color:#fff!important;opacity:1}
+body[data-vwh-mode="dark"] .admin input[type="checkbox"],
+body[data-vwh-mode="dark"] .admin input[type="radio"]{accent-color:#fff}
+body[data-vwh-mode="dark"] .admin input[type="file"]::file-selector-button{background:#fff!important;color:#000!important;border:1px solid #fff!important}
+body[data-vwh-mode="dark"] .admin input:-webkit-autofill,
+body[data-vwh-mode="dark"] .admin input:-webkit-autofill:hover,
+body[data-vwh-mode="dark"] .admin input:-webkit-autofill:focus{
+  -webkit-text-fill-color:#fff!important;box-shadow:0 0 0 1000px #000 inset!important;
+}
+body[data-vwh-mode="dark"] .admin .admin-theme-toggle,
+body[data-vwh-mode="dark"] .admin .admin-main button,
+body[data-vwh-mode="dark"] .admin aside .logout{
+  background:#fff!important;color:#000!important;border-color:#fff!important;box-shadow:none!important;
+}
+body[data-vwh-mode="dark"] .admin .admin-nav-list button:not(.active){
+  background:#000!important;color:#fff!important;border-color:#fff!important;
+}
+body[data-vwh-mode="dark"] .admin .admin-nav-list button.active{
+  background:#fff!important;color:#000!important;border-color:#fff!important;border-left-color:#fff!important;
+}
+body[data-vwh-mode="dark"] .admin-main button:disabled{
+  opacity:1!important;background:#000!important;color:#fff!important;border:1px dashed #fff!important;
+}
+body[data-vwh-mode="dark"] .admin input:focus-visible,
+body[data-vwh-mode="dark"] .admin textarea:focus-visible,
+body[data-vwh-mode="dark"] .admin select:focus-visible,
+body[data-vwh-mode="dark"] .admin button:focus-visible,
+body[data-vwh-mode="dark"] .admin a:focus-visible{
+  outline:2px solid #fff!important;outline-offset:2px;
+}
