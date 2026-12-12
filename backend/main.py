@@ -170,6 +170,8 @@ def init_db():
         post_cols={r["name"] for r in c.execute("PRAGMA table_info(posts)")}
         if "images_json" not in post_cols:
             c.execute("ALTER TABLE posts ADD COLUMN images_json TEXT NOT NULL DEFAULT '[]'")
+        if "video_url" not in post_cols:
+            c.execute("ALTER TABLE posts ADD COLUMN video_url TEXT NOT NULL DEFAULT ''")
         if ADMIN_PASS and len(SECRET) >= 32 and not c.execute("SELECT 1 FROM admins WHERE username=?", (ADMIN_USER,)).fetchone():
             salt = secrets.token_bytes(16)
             digest = hashlib.pbkdf2_hmac("sha256", ADMIN_PASS.encode(), salt, 310000)
@@ -317,8 +319,17 @@ class PostIn(BaseModel):
     summary: str = Field(min_length=5,max_length=300)
     body: str = Field(min_length=10,max_length=12000)
     image_url: str = Field(default="",max_length=1000)
+    video_url: str = Field(default="",max_length=2000)
     images: list[str] = Field(default_factory=list, max_length=8)
     published: bool = True
+
+def post_video_url(value):
+    value=(value or "").strip()
+    if not value:return ""
+    if re.fullmatch(r"/uploads/post_video_[A-Za-z0-9_-]+\.(mp4|webm|ogv|mov)",value,re.I):return value
+    parsed=urllib.parse.urlparse(value)
+    if parsed.scheme!="https" or not parsed.netloc:raise HTTPException(422,"Use a public HTTPS video URL.")
+    return value
 class IssueIn(BaseModel):
     title: str = Field(min_length=5,max_length=140)
     region: str = Field(min_length=2,max_length=80)
@@ -658,8 +669,8 @@ def admin_posts(_: bool=Depends(require_permission("posts"))):
 def create_post(data:PostIn, admin=Depends(require_permission("posts"))):
     block_if_locked()
     with db() as c:
-        cur=c.execute("INSERT INTO posts(title,category,summary,body,image_url,published,created_at,images_json) VALUES(?,?,?,?,?,?,?,?)",
-            (data.title,data.category,data.summary,data.body,data.image_url,int(data.published),now(),json.dumps(data.images[:8])))
+        cur=c.execute("INSERT INTO posts(title,category,summary,body,image_url,published,created_at,images_json,video_url) VALUES(?,?,?,?,?,?,?,?,?)",
+            (data.title,data.category,data.summary,data.body,data.image_url,int(data.published),now(),json.dumps(data.images[:8]),post_video_url(data.video_url)))
         post_id=cur.lastrowid
         recipients=c.execute("SELECT id,email,unsubscribe_token FROM subscribers WHERE email_opt_in=1").fetchall() if data.published else []
         audit(admin,"post_created",data.title, conn=c)
@@ -686,8 +697,8 @@ def create_post(data:PostIn, admin=Depends(require_permission("posts"))):
 def update_post(post_id:int,data:PostIn,admin=Depends(require_permission("posts"))):
     block_if_locked()
     with db() as c:
-        cur=c.execute("UPDATE posts SET title=?,category=?,summary=?,body=?,image_url=?,published=?,images_json=? WHERE id=?",
-            (data.title,data.category,data.summary,data.body,data.image_url,int(data.published),json.dumps(data.images[:8]),post_id))
+        cur=c.execute("UPDATE posts SET title=?,category=?,summary=?,body=?,image_url=?,published=?,images_json=?,video_url=? WHERE id=?",
+            (data.title,data.category,data.summary,data.body,data.image_url,int(data.published),json.dumps(data.images[:8]),post_video_url(data.video_url),post_id))
         if not cur.rowcount: raise HTTPException(404,"Post not found")
     audit(admin,"post_updated",f"Post #{post_id}")
     return {"message":"Post updated"}
@@ -732,6 +743,22 @@ def delete_issue(issue_id: int, admin=Depends(require_permission("issues"))):
 @app.get("/api/admin/community")
 def admin_community(_:bool=Depends(require_permission("subscribers"))):
     with db() as c: return [dict(x) for x in c.execute("SELECT id,email,region,created_at,email_opt_in FROM subscribers ORDER BY id DESC LIMIT 500")]
+
+@app.post("/api/admin/uploads/video")
+async def upload_post_video(file:UploadFile=File(...),admin=Depends(require_permission("posts"))):
+    block_if_locked()
+    allowed={"video/mp4":(".mp4",b"ftyp"),"video/quicktime":(".mov",b"ftyp"),"video/webm":(".webm",b"\x1aE\xdf\xa3"),"video/ogg":(".ogv",b"OggS")}
+    content_type=(file.content_type or "").lower()
+    if content_type not in allowed:raise HTTPException(415,"Upload MP4, WebM, OGG or MOV.")
+    data=await file.read(50*1024*1024+1)
+    if len(data)>50*1024*1024:raise HTTPException(413,"Video must be 50 MB or smaller.")
+    ext,signature=allowed[content_type]
+    valid=(signature in data[4:12] if ext in (".mp4",".mov") else data.startswith(signature))
+    if not valid:raise HTTPException(415,"The uploaded file does not match its declared video format.")
+    name=f"post_video_{uuid.uuid4().hex}{ext}"
+    with open(os.path.join(UPLOAD_DIR,name),"wb") as out:out.write(data)
+    audit(admin,"post_video_uploaded",f"{name} ({len(data)} bytes)")
+    return {"url":f"/uploads/{name}","size":len(data)}
 
 
 @app.post("/api/admin/uploads/images")
