@@ -1081,3 +1081,74 @@ body[data-vwh-mode="dark"] .admin a:focus-visible{
   #global-pulse .pulse-news-item h3{font-size:19px;line-height:1.2}
 }
 @media(prefers-reduced-motion:reduce){#issues .issue-rail-controls button{transition:none}}
+
+
+/* Mobile-only compact card scrolling and form layout corrections. */
+@media(max-width:800px){
+  #global-pulse .pulse-news-list{
+    display:flex!important;flex-direction:column!important;gap:0!important;
+    height:min(56vh,460px);min-height:240px;overflow-y:auto!important;overflow-x:hidden!important;
+    overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+    border:1px solid var(--rule)!important;background:var(--theme-bg,#fff)!important;
+    border-radius:10px;
+  }
+  #global-pulse .pulse-news-item{
+    flex:0 0 auto;min-height:0;padding:13px 14px!important;
+    border:0!important;border-bottom:1px solid var(--rule)!important;
+  }
+  #global-pulse .pulse-news-item:last-child{border-bottom:0!important}
+  #global-pulse .pulse-news-item h3{font-size:17px!important;line-height:1.22!important;margin:7px 0 5px!important}
+  #global-pulse .pulse-news-item p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-bottom:7px!important}
+  #global-pulse .pulse-news-footer{font-size:9px}
+  #global-pulse .pulse-more{display:none!important}
+
+  #issues .issue-grid{
+    display:flex!important;flex-direction:column!important;gap:8px!important;
+    height:min(48vh,400px);min-height:220px;overflow-y:auto!important;overflow-x:hidden!important;
+    overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;
+    padding:8px!important;border:1px solid var(--rule)!important;
+    background:var(--wash)!important;border-radius:10px;
+    scrollbar-width:thin;scrollbar-color:var(--muted) transparent;
+  }
+  #issues .issue-grid>.issue-card{
+    box-sizing:border-box;flex:0 0 auto!important;width:100%!important;min-height:0!important;
+    gap:7px!important;padding:12px!important;border:1px solid var(--rule)!important;
+    background:var(--theme-bg,#fff)!important;border-radius:7px;
+  }
+  #issues .issue-grid>.issue-card h3{font-size:17px!important;line-height:1.2!important;margin:2px 0!important}
+  #issues .issue-grid>.issue-card .issue-description{-webkit-line-clamp:2}
+  #issues .issue-grid>.issue-card .issue-foot{gap:8px;padding-top:7px}
+  #issues .issue-grid>.issue-card .issue-actions{gap:6px}
+  #issues .issue-grid>.issue-card .issue-actions button{min-height:38px!important;padding:7px 9px!important}
+  #issues .submit-panel{
+    position:relative;display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+    width:100%;min-width:0;box-sizing:border-box;gap:12px!important;
+    margin:16px 0 0!important;padding:16px!important;clear:both;
+    overflow:visible;border:1px solid var(--rule)!important;border-radius:10px!important;
+  }
+  #issues .submit-panel>div,#issues .submit-panel form{width:100%;min-width:0;box-sizing:border-box}
+  #issues .submit-panel h3{font-size:24px!important;line-height:1.12!important;overflow-wrap:anywhere}
+  #issues .submit-panel .form-row{grid-template-columns:minmax(0,1fr)!important}
+  #issues .submit-panel form label{min-width:0}
+  #issues .submit-panel input,#issues .submit-panel textarea,#issues .submit-panel select{box-sizing:border-box;max-width:100%;min-width:0}
+  #issues .submit-panel .btn{width:100%;box-sizing:border-box}
+
+  #stories .story-rail-toolbar{justify-content:flex-start}
+  #stories .story-grid{
+    display:flex!important;flex-flow:row nowrap!important;gap:10px!important;
+    overflow-x:auto!important;overflow-y:hidden!important;
+    padding:0 2px 10px!important;scrollbar-width:auto;
+    scrollbar-color:var(--muted) var(--wash);
+  }
+  #stories .story-grid::-webkit-scrollbar{height:8px}
+  #stories .story-grid::-webkit-scrollbar-track{background:var(--wash)}
+  #stories .story-grid::-webkit-scrollbar-thumb{background:var(--muted);border-radius:8px}
+  #stories .story-grid>.story{
+    flex:0 0 min(70vw,270px)!important;width:min(70vw,270px)!important;
+    min-height:0!important;height:auto;padding:10px!important;gap:7px!important;
+    border:1px solid var(--rule)!important;border-radius:8px;
+  }
+  #stories .story-grid>.story h3{-webkit-line-clamp:2!important;font-size:16px!important}
+  #stories .story-grid>.story .story-summary{-webkit-line-clamp:2!important;font-size:10px!important}
+  #stories .story-grid>.story .story-support{min-height:36px!important}
+}
