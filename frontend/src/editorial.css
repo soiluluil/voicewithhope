@@ -1330,8 +1330,8 @@ body[data-vwh-mode="dark"] .editorial-home #stories .story-support-action,
 body[data-vwh-mode="dark"] .editorial-home #stories .show-more-stories,
 body[data-vwh-mode="dark"] .editorial-home .breaking-ticker strong,
 body[data-vwh-mode="dark"] .editorial-home #community .join-form button.btn.light,
-body[data-vwh-mode="dark"] .editorial-home [style*="#c9162b"],
-body[data-vwh-mode="dark"] .editorial-home [style*="#d71932"]{
+body[data-vwh-mode="dark"] .editorial-home button[style*="#c9162b"],
+body[data-vwh-mode="dark"] .editorial-home button[style*="#d71932"]{
   background:#b43a4b!important;border-color:#b43a4b!important;color:#fff!important;
 }
 body[data-vwh-mode="dark"] .editorial-home .newsroom-categorybar a:first-child,
@@ -1347,3 +1347,27 @@ body[data-vwh-mode="dark"] .editorial-home .story-grid>.story>span,
 body[data-vwh-mode="dark"] .editorial-home a:hover{
   color:#b43a4b!important;
 }
+
+
+body:not([data-vwh-mode="dark"]) .editorial-home h1 em,
+body:not([data-vwh-mode="dark"]) .editorial-home h2 em,
+body:not([data-vwh-mode="dark"]) .editorial-home h3 em,
+body:not([data-vwh-mode="dark"]) .editorial-home .news-category,
+body:not([data-vwh-mode="dark"]) .editorial-home .social-pulse-label,
+body:not([data-vwh-mode="dark"]) .editorial-home .social-pulse-items a b,
+body:not([data-vwh-mode="dark"]) .editorial-home .live-dot,
+body:not([data-vwh-mode="dark"]) .editorial-home .category-live-count{
+  color:#7f1728!important;
+}
+body:not([data-vwh-mode="dark"]) .editorial-home .category-live-count{background:#7f1728!important}
+body[data-vwh-mode="dark"] .editorial-home h1 em,
+body[data-vwh-mode="dark"] .editorial-home h2 em,
+body[data-vwh-mode="dark"] .editorial-home h3 em,
+body[data-vwh-mode="dark"] .editorial-home .news-category,
+body[data-vwh-mode="dark"] .editorial-home .social-pulse-label,
+body[data-vwh-mode="dark"] .editorial-home .social-pulse-items a b,
+body[data-vwh-mode="dark"] .editorial-home .live-dot,
+body[data-vwh-mode="dark"] .editorial-home .category-live-count{
+  color:#b43a4b!important;
+}
+body[data-vwh-mode="dark"] .editorial-home .category-live-count{background:#b43a4b!important}
