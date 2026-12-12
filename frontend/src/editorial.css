@@ -1002,3 +1002,79 @@ body[data-vwh-mode="dark"] .admin a:focus-visible{
 @media(prefers-reduced-motion:reduce){
   #stories .story-rail-controls button{transition:none}
 }
+
+
+/* Compact issue rail, expandable live headlines, and a cleaner admin sign-in header. */
+#issues .issue-rail-toolbar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:0 0 12px;border-bottom:1px solid var(--rule);
+}
+#issues .issue-rail-toolbar .home-sort-controls{min-width:0;overflow-x:auto}
+#issues .issue-rail-controls{display:flex;flex:0 0 auto;gap:8px;padding:4px 0}
+#issues .issue-rail-controls button{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:44px;min-width:44px;height:44px;padding:0;
+  border:1px solid var(--rule)!important;border-radius:0!important;
+  background:var(--theme-bg,#fff)!important;color:var(--ink)!important;
+  cursor:pointer;transition:background-color .18s,color .18s,border-color .18s;
+}
+#issues .issue-rail-controls button:hover{background:var(--ink)!important;color:var(--theme-bg,#fff)!important;border-color:var(--ink)!important}
+#issues .issue-rail-controls button:focus-visible,#global-pulse .pulse-more:focus-visible{outline:2px solid #c9162b;outline-offset:2px}
+#issues .issue-grid{
+  display:flex!important;flex-flow:row nowrap!important;align-items:stretch;gap:12px!important;
+  overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;
+  padding:0 2px 12px!important;border:0!important;
+  scrollbar-width:thin;scrollbar-color:var(--muted) transparent;
+}
+#issues .issue-grid>.issue-card{
+  box-sizing:border-box;flex:0 0 clamp(240px,23vw,285px)!important;width:auto!important;min-width:0;
+  min-height:210px;scroll-snap-align:start;display:flex!important;flex-direction:column;gap:8px;
+  padding:14px!important;border:1px solid var(--rule)!important;
+  background:var(--theme-bg,#fff)!important;color:var(--ink)!important;
+}
+#issues .issue-grid>.issue-card h3{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  min-height:0;margin:4px 0!important;font-size:19px!important;line-height:1.2!important;
+}
+#issues .issue-grid>.issue-card .issue-description{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+  min-height:0;margin:0!important;font-size:11px!important;line-height:1.5!important;
+}
+#issues .issue-grid>.issue-card .issue-foot{margin-top:auto}
+#issues .issue-grid>.issue-card .issue-read-toggle{min-height:40px}
+#global-pulse .pulse-more{
+  display:block;min-height:44px;min-width:150px;margin:16px auto 0;padding:10px 18px;
+  border:1px solid var(--ink);background:var(--ink);color:var(--theme-bg,#fff);
+  font:600 11px var(--sans);cursor:pointer;
+}
+#global-pulse .pulse-more:hover{opacity:.82}
+#global-pulse .pulse-news-item{min-width:0}
+#global-pulse .pulse-news-item h3{overflow-wrap:anywhere}
+.admin-login .login-box{
+  width:min(430px,100%);padding:26px!important;border-radius:14px!important;
+  box-shadow:0 18px 48px #00000014;
+}
+.admin-login .login-brand{display:flex;align-items:center;gap:12px;margin:0 0 8px}
+.admin-login .login-brand img{
+  display:block;width:48px;height:48px;flex:0 0 48px;margin:0!important;
+  object-fit:cover;border-radius:50%;border:1px solid var(--admin-border);
+}
+.admin-login .login-brand strong{font:600 16px var(--sans,Arial,sans-serif);color:var(--admin-text);letter-spacing:.01em}
+.admin-login .login-box>p{margin:8px 0 14px;line-height:1.6}
+.admin-login .login-box form{gap:9px;margin:16px 0}
+.admin-login .login-box input{min-height:44px}
+.admin-login .login-box>small{display:block;margin-top:10px}
+@media(max-width:800px){
+  #issues .issue-grid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;overflow:visible!important;padding:0!important;scroll-snap-type:none}
+  #issues .issue-grid>.issue-card{width:100%!important;min-height:0!important;gap:8px;padding:14px!important}
+  #issues .issue-grid>.issue-card h3{-webkit-line-clamp:unset}
+  #issues .issue-grid>.issue-card .issue-description{-webkit-line-clamp:unset}
+  #issues .issue-rail-controls{display:none}
+  #global-pulse .pulse-news-list{grid-template-columns:minmax(0,1fr)!important}
+  #global-pulse .pulse-news-item{min-height:0;padding:16px!important}
+  #global-pulse .pulse-news-item h3{font-size:19px;line-height:1.2}
+}
+@media(prefers-reduced-motion:reduce){
+  #issues .issue-rail-controls button{transition:none}
+}
